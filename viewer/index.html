@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Painted Shelf: page viewer (test)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #1d1a22; color: #f3ece0; font: 15px/1.4 system-ui, sans-serif;
+         display: flex; flex-direction: column; height: 100dvh; }
+  header { padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; flex: 1 1 100%; }
+  select, button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #5b5566;
+                   background: #2c2834; color: inherit; min-height: 44px; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  svg { max-width: 100%; max-height: 100%; background: #fff; border-radius: 6px; }
+  .region { stroke: none; cursor: pointer; }
+  .num { font: 700 26px system-ui; fill: #333; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .pulse { animation: pulse .45s ease-out; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulse { 40% { transform: scale(1.7); fill: #d33; } }
+  #palette { display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; }
+  .sw { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; border: 3px solid transparent;
+        display: grid; place-items: center; font-weight: 700; color: #222; cursor: pointer; }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #7a6cff; }
+  .sw.done { opacity: .35; }
+  #stats { padding: 8px 12px 12px; font-size: 13px; color: #cfc6d8; white-space: pre-line; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Painted Shelf: page viewer</h1>
+  <select id="pick"><option value="../pages/sample.json">sample.json</option></select>
+  <button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="reset">Reset page</button>
+</header>
+<div id="stage"></div>
+<div id="palette"></div>
+<div id="stats"></div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+let page, selected = 1, filled = new Set(), right = 0, wrong = 0, zoom = 1, svg;
+
+async function load(url) {
+  page = await (await fetch(url)).json();
+  filled = new Set(); right = wrong = 0; zoom = 1; selected = page.palette[0].n;
+  $('title').textContent = page.title;
+  build(); stats();
+}
+
+function bbox(d) {            // size of a path's box from its own numbers (works for M/L/H/V/Z paths)
+  const nums = [...d.matchAll(/([MLHVZ])\s*([^MLHVZ]*)/gi)];
+  let x = 0, y = 0, xs = [], ys = [];
+  for (const [, c, a] of nums) {
+    const v = a.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+    if (c === 'M' || c === 'L') { x = v[0]; y = v[1]; }
+    else if (c === 'H') x = v[0]; else if (c === 'V') y = v[0];
+    if (c !== 'Z') { xs.push(x); ys.push(y); }
+  }
+  return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+}
+
+function build() {
+  const [W, H] = page.size;
+  svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.aspectRatio = `${W} / ${H}`;
+  for (const r of page.regions) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', r.d); p.setAttribute('class', 'region'); p.setAttribute('fill', '#f4f1ea');
+    p.dataset.id = r.id; p.addEventListener('pointerdown', e => tap(r, p, e));
+    svg.appendChild(p);
+  }
+  if (page.lines) {
+    const l = document.createElementNS(NS, 'path');
+    l.setAttribute('d', page.lines); l.setAttribute('fill', 'none');
+    l.setAttribute('stroke', '#333'); l.setAttribute('stroke-width', '4'); l.style.pointerEvents = 'none';
+    svg.appendChild(l);
+  }
+  for (const r of page.regions) {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', r.label[0]); t.setAttribute('y', r.label[1]);
+    t.setAttribute('class', 'num'); t.dataset.id = r.id; t.textContent = r.n;
+    svg.appendChild(t);
+  }
+  $('stage').replaceChildren(svg);
+  applyZoom(); drawPalette();
+}
+
+function tap(r, p, e) {
+  e.preventDefault();
+  if (filled.has(r.id)) return;
+  if (r.n !== selected) {                      // wrong color: nothing fills, the number pulses once
+    wrong++;
+    const t = svg.querySelector(`text[data-id="${r.id}"]`);
+    t.classList.remove('pulse'); void t.getBBox(); t.classList.add('pulse');
+  } else {
+    right++; filled.add(r.id);
+    p.setAttribute('fill', page.palette.find(c => c.n === r.n).hex);
+    svg.querySelector(`text[data-id="${r.id}"]`).remove();
+    drawPalette();
+  }
+  stats();
+}
+
+function drawPalette() {
+  $('palette').replaceChildren(...page.palette.map(c => {
+    const left = page.regions.filter(r => r.n === c.n && !filled.has(r.id)).length;
+    const b = document.createElement('div');
+    b.className = 'sw' + (c.n === selected ? ' on' : '') + (left === 0 ? ' done' : '');
+    b.style.background = c.hex; b.textContent = c.n; b.title = `${c.name} (${left} left)`;
+    b.onclick = () => { selected = c.n; drawPalette(); };
+    return b;
+  }));
+}
+
+function applyZoom() { svg.style.width = `${zoom * 100}%`; svg.style.maxWidth = zoom > 1 ? 'none' : '100%'; $('stage').style.overflow = zoom > 1 ? 'auto' : 'hidden'; }
+
+function stats() {                              // the numbers the format test needs
+  const px = svg.getBoundingClientRect().width / page.size[0];   // screen px per drawing unit
+  const small = page.regions.map(r => ({ id: r.id, m: Math.min(...bbox(r.d)) * px })).filter(r => r.m < 44);
+  const smallest = page.regions.map(r => Math.min(...bbox(r.d)) * px).reduce((a, b) => Math.min(a, b), Infinity);
+  $('stats').textContent =
+    `${page.tier}: ${page.regions.length} regions, ${page.palette.length} colors\n` +
+    `Filled ${filled.size}/${page.regions.length}  ·  right taps ${right}  ·  wrong taps ${wrong}\n` +
+    `Below 44 px at this zoom: ${small.length}  ·  smallest region ${smallest.toFixed(0)} px` +
+    (small.length ? `  (${small.map(s => s.id).join(', ')})` : '');
+}
+
+$('zin').onclick = () => { zoom = Math.min(zoom * 1.5, 6); applyZoom(); stats(); };
+$('zout').onclick = () => { zoom = Math.max(zoom / 1.5, 1); applyZoom(); stats(); };
+$('reset').onclick = () => load($('pick').value);
+$('pick').onchange = () => load($('pick').value);
+addEventListener('resize', () => page && stats());
+load($('pick').value);
+</script>
+</body>
+</html>

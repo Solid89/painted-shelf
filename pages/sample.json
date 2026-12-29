@@ -1,0 +1,35 @@
+{
+  "format": 0,
+  "id": "sample-cottage",
+  "title": "Sample: Little Cottage (hand-made test page, not final art)",
+  "world": "cozy-cottage",
+  "tier": "quick",
+  "kind": "normal",
+  "size": [1000, 1000],
+  "palette": [
+    {"n": 1, "hex": "#8ec9e8", "name": "Sky", "symbol": "circle"},
+    {"n": 2, "hex": "#7bbf6a", "name": "Grass", "symbol": "triangle"},
+    {"n": 3, "hex": "#e8c27a", "name": "Straw", "symbol": "square"},
+    {"n": 4, "hex": "#c2603f", "name": "Brick", "symbol": "diamond"},
+    {"n": 5, "hex": "#7a4a2b", "name": "Door", "symbol": "star"},
+    {"n": 6, "hex": "#fff0b8", "name": "Window", "symbol": "cross"}
+  ],
+  "regions": [
+    {"id": "sky", "n": 1, "d": "M0 0H1000V560H0Z", "label": [120, 120]},
+    {"id": "grass", "n": 2, "d": "M0 560H1000V1000H0Z", "label": [120, 880]},
+    {"id": "wall", "n": 3, "d": "M300 480H700V760H300Z", "label": [350, 640]},
+    {"id": "roof", "n": 4, "d": "M260 480L500 260L740 480Z", "label": [500, 420]},
+    {"id": "chimney", "n": 4, "d": "M610 330H680V420H610Z", "label": [645, 385], "layer": "smoke"},
+    {"id": "door", "n": 5, "d": "M450 600H550V760H450Z", "label": [500, 690]},
+    {"id": "window-l", "n": 6, "d": "M340 560H410V630H340Z", "label": [375, 600], "layer": "glow"},
+    {"id": "window-r", "n": 6, "d": "M590 560H660V630H590Z", "label": [625, 600], "layer": "glow"},
+    {"id": "tiny-flower", "n": 2, "d": "M120 830H140V850H120Z", "label": [130, 840]}
+  ],
+  "lines": "M300 480H700V760H300ZM260 480L500 260L740 480ZM450 600H550V760H450Z",
+  "wake": {
+    "layers": [
+      {"name": "smoke", "animation": "drift"},
+      {"name": "glow", "animation": "twinkle"}
+    ]
+  }
+}
