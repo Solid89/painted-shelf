@@ -7,8 +7,8 @@ Nothing here is locked until Kelly approves it, one item at a time.
 ## The twist (ours)
 
 A coloring book whose finished pages wake up. Themed worlds; every page
-plays three ways — Cozy (free color), Guided (color by number), Puzzle
-(limited palette, gradient quests, hidden details). Finishing a page
+plays four ways — Guided (color by number), Cozy (free color),
+Seasons, and Story — unlocking gradually. Finishing a page
 animates it (stars twinkle, water moves, a train rolls past, characters
 wave) and adds a music layer. A bookshelf visibly fills as worlds are
 completed. Chunky colorful art, dark surround outside the page, music
@@ -71,16 +71,20 @@ feel alive, real game structure, and no ad/subscription pressure.
 
 ## Additions from the top apps
 
-### Page modes (same page, three doors)
-1. Cozy — free color, any palette, brushes + tap-fill, inside/outside lines.
-2. Guided — color by number, highlight matching cells, hint zoom,
-   magnifier, mistake-proof (wrong cell just wiggles, never punishes).
-3. Puzzle — limited palette or ink, gradient quests ("make the sky a
-   sunset in 4 colors"), hidden details that appear only with contrast,
-   mystery pages, illusion/twist pages. Stars for quests, never checkmarks.
+### Page modes (same page, four doors, unlocking gradually)
+1. Guided — from the start. Color by number, wrong color gently
+   blocked, Glide frames each section, page wakes up on finish,
+   unlocks the next page.
+2. Cozy — after first wake-up. Free color, any palette, tools +
+   tap-fill, Signed & Shelved completion, no wake-up, does not unlock.
+3. Seasons — per suitable page after Guided completion. Same page in
+   spring, summer, autumn, winter, each its own palette and wake-up.
+4. Story — per book after the book is finished. Same 10 pages in story
+   order with a palette shift; characters keep consistent colors.
+No stars, no guessing mechanics.
 
 ### Tools
-Tap-fill, pencil, marker, watercolor, crayon texture, gradient fill,
+Tap-fill, pencil, marker, watercolor, gel pen, gradient fill,
 pattern fill, eyedropper, undo/redo, eraser, symmetry brush (mandalas),
 Apple Pencil pressure, colorblind-safe palette labels (symbols + names,
 borrowed from Kiln's glaze symbols).
@@ -120,14 +124,13 @@ studio-consistent prices:
 - Cosmetics: paper textures, foil/glow/glitter finishing effects, brush
   sets, palette packs, shelf/studio themes, postcard frames:
   $1.49–$1.99 each.
-- Tool credits (hint zoom, magic wand, paint bomb): 10/$0.99,
-  35/$1.99, 100/$3.99 — earnable in play, never required, never
-  ad-gated. Basic guided help stays free.
+- No tool credits, no currency (Kelly, Dec 29, 2026). Basic help
+  (highlight, Glide, fill-all) is free.
 - Photo-to-page unlock (turn your own photos into coloring pages,
   on-device): $2.99 one-time. Mandala maker pro patterns in cosmetics.
-- Starter Bundle $2.99 (30 tool credits + a cosmetic pack + postcard
-  frames). Cozy Supporter Bundle $5.99 (golden book collectible,
-  supporter badge, credits, cosmetic pack).
+- Starter Bundle $2.99 (cosmetic pack + postcard frames). Cozy
+  Supporter Bundle $5.99 (golden book collectible, supporter badge,
+  cosmetic pack).
 - Daily picture, holiday events, and all 8 launch worlds: free forever,
   downloadable for offline. That promise is the listing's first lines.
 
@@ -300,29 +303,31 @@ Sleigh (bells jingle, breath puffs), Nativity (star glows over stable),
 Christmas Eve Finale (snow over village, every window lit, carol music).
 
 ### Achievements (19) — APPROVED (Kelly, Dec 28, 2026)
-One payout each (tool credits, cosmetic, or shelf ornament). Main:
+One payout each (cosmetic or shelf ornament). Main:
 First Wake-Up; Book Finished / Three Books / The Whole Shelf (1/3/8
 worlds); Mystery Solver / Twist Master / Finale Night (all 8 of each);
-Three Ways (one page, all modes); Guided Hand / Free Spirit / Puzzle
-Mind (10 pages per mode); Postcard Sent (share); Album Maker (favorite
+Four Ways (one page, all modes); Guided Hand / Free Spirit /
+Season Keeper / Storyteller (10 pages per mode); Postcard Sent (share); Album Maker (favorite
 10); Daily Starter (7-day streak). Long-term, shown below main: Thirty
 Days Running (30-day streak); A Hundred Dailies; A Year of Seasons (4
-events); Unaided (25 Puzzle, no hints); Every Page, Every Way (80 x 3).
+events); Every Page, Every Way (80 pages in Guided + Cozy, Seasons
+where suitable, Story per book).
 
 ### Daily picture — APPROVED (Kelly, Dec 28, 2026)
 New free picture daily at midnight local, same for everyone; themes
 rotate the 8 worlds; weekdays quick/medium, Sunday detailed; missed days
 in free archive calendar, catch up anytime; streak with earnable freeze;
-week's seven collect into weekly album; finishing pays tool credit, day-7
+week's seven collect into weekly album; finishing pays a cosmetic or
+ornament, day-7
 streak bonus; fun opt-in notification in Pigment Hollow's voice; bank a
 big batch before launch, dailies simpler than world pages.
 
-### Gameplay rules — in progress (Kelly, Dec 28, 2026)
+### Gameplay rules (Kelly, Dec 28-29, 2026)
 - Cozy mode has NO wake-up (Kelly): a custom-colored page stays a still
-  finished page. Wake-up belongs to Guided and Puzzle, where colors are
-  the game's. (Technically custom colors could move with their regions,
+  finished page. Wake-up belongs to Guided, Seasons, and Story, where
+  colors are the game's. (Technically custom colors could move with their regions,
   but Kelly's call is no.)
-- Only Guided/Puzzle completion counts toward book/world completion
+- Only Guided completion counts toward book/world completion
   (Kelly). A completed Cozy page still gets its own muted celebratory
   moment, just not the wake-up (Kelly): "Signed & Shelved" — soft chime,
   gold border draws itself around the page, ribbon bookmark, title plate
@@ -330,19 +335,13 @@ big batch before launch, dailies simpler than world pages.
   ribbon are cosmetic-shop items.
 - Guided wrong color is gently blocked (Kelly): nothing fills, the
   region's number pulses once. No mistakes possible.
-- Puzzle redesign (Kelly's critique Dec 28, 2026: guessing is frustrating,
-  no goal/skill/accomplishment): Puzzle quests must be deducible, never
-  guessed. Quest types proposed: Neighbor Rule (no touching regions share
-  a color, exact color counts, given anchor patches, conflicts glow,
-  recolor freely), Gradient Quest (order shades along a path), Match the
-  Postcard (recreate a small finished thumbnail), Hidden Detail (clue
-  list). Goal + rule + progress always visible; stars for hints used.
-  Kelly to approve direction.
+- Puzzle mode rejected (Kelly, Dec 28, 2026): guessing is frustrating,
+  no goal/skill/accomplishment. Restoration and paint mixing also
+  rejected. Seasons + Story are the added modes.
 - Glide (Kelly's route, Dec 28, 2026): in Guided mode the page zooms in
   or glides over to a section, framing multiple empty regions of the
-  selected color in the screen window; toggle on/off. Restoration and
-  paint mixing rejected ("No"). Third mode question still open — Glide
-  is a Guided feature, not the third mode.
+  selected color in the screen window; toggle on/off. Glide is a
+  Guided feature.
 - Coloring tools (Kelly, Dec 28, 2026): pencil, watercolor, marker, gel
   pen — each with its own fill animation (hatching strokes, color
   bleeding/blooming, marker sweeps, glossy gel line) so a tap looks like
@@ -354,7 +353,7 @@ big batch before launch, dailies simpler than world pages.
   search/filters, haptics + ASMR fill sounds, music layers as page
   fills, Apple Pencil pressure (Cozy), colorblind symbols on palette.
 - Pages unlock in order per book (Kelly, Dec 28, 2026), finale last.
-- Guided/Puzzle completion unlocks the next page (Kelly); Cozy does not.
+- Guided completion unlocks the next page (Kelly); Cozy does not.
 - No stars (Kelly, Dec 28, 2026): completion, wake-up/Signed & Shelved,
   and the filling spine are reward enough.
 - Seasons mode approved (Kelly, Dec 28, 2026): same page in spring,
@@ -364,8 +363,7 @@ big batch before launch, dailies simpler than world pages.
   a scene moves the story forward, a sentence or two under each page.
   NO remembering player-chosen colors; characters/objects keep the same
   (game's) color throughout the story.
-- Modes are now Cozy / Guided / Seasons / Story. Achievements named for
-  Puzzle (Puzzle Mind, Unaided, Every Page Every Way) need renaming.
+- Modes are Cozy / Guided / Seasons / Story.
 - Modes unlock gradually as the player progresses (Kelly, Dec 28, 2026).
   Ladder proposed: Guided from the start; Cozy after first wake-up;
   Seasons for a page after its Guided completion; Story for a book after
@@ -375,9 +373,8 @@ big batch before launch, dailies simpler than world pages.
 ## Setup (Dec 28, 2026)
 - App Studio Space project #6, exploring, holder Kelly, Slack
   #painted-shelf (C0D0SJZ3KND) linked, decisions logged.
-- GitHub: Solid89/painted-shelf, private, README only. Concept upload
-  to repo awaits Kelly's go-ahead.
-- Kelly chose keep brainstorming over mockups/prototype for now.
+- GitHub: Solid89/painted-shelf, public. CONCEPT.md uploaded Dec 29,
+  2026; Slack kickoff posted in #painted-shelf same day.
 
 ## Open decisions (Kelly, one at a time)
 1. Mockups or prototype next.
@@ -403,6 +400,4 @@ big batch before launch, dailies simpler than world pages.
    achievement payouts are cosmetics/shelf ornaments.
 8. Platform (Kelly): iOS first, studio order (then Android web, then
    Android app). Pages hosting does not change build order.
-Note: earlier sections describing three modes/Puzzle/stars/crayon/tool
-credits/private repo are superseded by the Dec 28-29 decisions above.
-Repo is public.
+Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
