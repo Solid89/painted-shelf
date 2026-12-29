@@ -1,0 +1,54 @@
+import Foundation
+
+// Mirrors docs/REGION-FORMAT.md (v0 draft). Unknown JSON fields are ignored.
+
+struct PaletteColor: Codable, Identifiable {
+    let n: Int
+    let hex: String
+    let name: String
+    let symbol: String
+    var id: Int { n }
+}
+
+struct Region: Codable, Identifiable {
+    let id: String
+    let n: Int            // palette number that fills it correctly
+    let d: String         // SVG path data, absolute commands only (M L H V C Z)
+    let label: [Double]   // [x, y] where the number is drawn
+    let layer: String?    // wake-up layer name, if any
+}
+
+struct WakeLayer: Codable {
+    let name: String
+    let animation: String
+}
+
+struct Wake: Codable {
+    let layers: [WakeLayer]
+}
+
+struct PageData: Codable {
+    let format: Int
+    let id: String
+    let title: String
+    let world: String
+    let tier: String      // quick, medium, detailed
+    let kind: String      // normal, mystery, twist
+    let size: [Double]    // [width, height] of the drawing space
+    let palette: [PaletteColor]
+    let regions: [Region]
+    let lines: String?
+    let wake: Wake?
+}
+
+enum PageLoader {
+    /// Loads a page JSON file that was added to the app target (Copy Bundle Resources).
+    static func load(named name: String) throws -> PageData {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json") else {
+            throw NSError(domain: "PaintedShelf", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "\(name).json is not in the app bundle. See ios/HANDOFF.md step 4."])
+        }
+        let data = try Data(contentsOf: url)
+        return try JSONDecoder().decode(PageData.self, from: data)
+    }
+}
