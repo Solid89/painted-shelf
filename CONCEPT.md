@@ -401,3 +401,16 @@ big batch before launch, dailies simpler than world pages.
 8. Platform (Kelly): iOS first, studio order (then Android web, then
    Android app). Pages hosting does not change build order.
 Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
+
+## Production rulings (Dec 29, 2026)
+- Art pipeline (Kelly): Gemini generates page art; Claude builds the
+  vector region data (clean closed regions, numbers, palettes, wake-up
+  layers), proving the format on one quick + one detailed page first.
+- Region counts (Kelly): quick 25-40 regions/5-7 colors; medium
+  50-90/8-12; detailed-finale 100-160/12-16. Smallest tap target
+  ~44pt at default zoom; magnifier + Glide cover smaller.
+- Audio (Kelly): licensed royalty-free music layers; recorded tool
+  sounds sourced by Claude, every licence recorded in repo; Kelly
+  approves final picks by ear.
+- Mode switching (Kelly): each mode keeps its own saved progress per
+  page (each season and the story pass too). Switching never loses work.
