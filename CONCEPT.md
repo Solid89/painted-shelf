@@ -382,3 +382,27 @@ big batch before launch, dailies simpler than world pages.
 ## Open decisions (Kelly, one at a time)
 1. Mockups or prototype next.
 2. Lineup: SIXTH, after Petal Garland (Kelly, Dec 29, 2026).
+
+## Claude read-back rulings (Dec 29, 2026)
+1. Mystery/twist in Guided (Kelly approved): Mystery = numbers normal,
+   line art under a dusk veil, picture reveals as regions fill, then
+   wakes up. Twist = special palette (sunset gradient, stained glass,
+   rainbow coats) with a stronger wake-up. No guessing, no rule change.
+2. Seasons scope (Kelly): only suitable pages, not all 80. Unsuitable
+   pages show Seasons greyed with the reason.
+3. Story (Kelly): same 10 pages in story order, story palette shift
+   (time-of-day/mood per scene), characters/key objects keep consistent
+   colors. Tales written later, one per book.
+4. Opening books (Kelly): any book can be started; pages unlock in
+   order within a book, finale last.
+5. Cozy access (Kelly): only on pages already reached in Guided.
+6. Daily picture (Kelly): one brand-new free picture every day,
+   Guided + Cozy (Cozy once unlocked). Guided daily wakes up and
+   counts as first wake-up for Cozy unlock; never counts to a book.
+7. Tool credits (Kelly): dropped entirely. No currency. Daily and
+   achievement payouts are cosmetics/shelf ornaments.
+8. Platform (Kelly): iOS first, studio order (then Android web, then
+   Android app). Pages hosting does not change build order.
+Note: earlier sections describing three modes/Puzzle/stars/crayon/tool
+credits/private repo are superseded by the Dec 28-29 decisions above.
+Repo is public.
