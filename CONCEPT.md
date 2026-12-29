@@ -418,3 +418,8 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
   approves final picks by ear.
 - Mode switching (Kelly): each mode keeps its own saved progress per
   page (each season and the story pass too). Switching never loses work.
+- Format test (Kelly, Dec 29, 2026): continue format test only
+  (spec/viewer/sample), still sixth. Test pages Window Cat (quick) +
+  Cottage at Sunset (detailed/twist); Gemini art into art/.
+- Platform build (Kelly): native Swift; SwiftUI core in source/,
+  Alfred (Kelvin's Muse) owns top-level ios/ shell only.
