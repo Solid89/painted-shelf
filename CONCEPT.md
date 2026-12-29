@@ -434,3 +434,12 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
   feel; ~50 chunky regions with Glide still plays quick.
 - **Native Swift iOS first** (studio-wide, Dec 29): then web, then Android.
   Claude owns everything outside `ios/`; Alfred owns top-level `ios/` only.
+- **Numbers rule (Kelly, Dec 29):** numbers appear only where there is
+  space for them at normal zoom. Regions must not be so small that the
+  number only appears when very zoomed in. 26 of 45 regions below 44pt
+  (Window Cat first trace) is not acceptable — merge more aggressively.
+- **Small close-shade areas auto-fill (Kelly, Dec 29):** where many small
+  areas are of a close shade, they fill in when the larger area fills —
+  player-friendly over fiddly. Tiny details get no number of their own.
+- **Order:** redo Window Cat with these rules first, prove the settings,
+  then trace Cottage at Sunset.
