@@ -15,7 +15,7 @@
   #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; touch-action: none; }
   svg { max-width: 100%; max-height: 100%; background: #fff; border-radius: 6px; }
   .region { stroke: none; cursor: pointer; }
-  .num { font: 700 26px system-ui; fill: #333; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .num { font-weight: 700; font-family: system-ui; fill: #333; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .pulse { animation: pulse .45s ease-out; transform-box: fill-box; transform-origin: center; }
   @keyframes pulse { 40% { transform: scale(1.7); fill: #d33; } }
   #palette { display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; }
@@ -29,7 +29,7 @@
 <body>
 <header>
   <h1 id="title">Painted Shelf: page viewer</h1>
-  <select id="pick"><option value="../pages/sample.json">sample.json</option></select>
+  <select id="pick"><option value="../pages/window-cat.json">window-cat.json</option><option value="../pages/sample.json">sample.json</option></select>
   <button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="reset">Reset page</button>
 </header>
 <div id="stage"></div>
@@ -72,14 +72,14 @@ function build() {
   }
   if (page.lines) {
     const l = document.createElementNS(NS, 'path');
-    l.setAttribute('d', page.lines); l.setAttribute('fill', 'none');
-    l.setAttribute('stroke', '#333'); l.setAttribute('stroke-width', '4'); l.style.pointerEvents = 'none';
+    l.setAttribute('d', page.lines); l.setAttribute('fill', '#3a2318'); l.setAttribute('fill-rule', 'evenodd');
+    l.style.pointerEvents = 'none';
     svg.appendChild(l);
   }
   for (const r of page.regions) {
     const t = document.createElementNS(NS, 'text');
     t.setAttribute('x', r.label[0]); t.setAttribute('y', r.label[1]);
-    t.setAttribute('class', 'num'); t.dataset.id = r.id; t.textContent = r.n;
+    t.setAttribute('class', 'num'); t.setAttribute('font-size', W * 0.04); t.dataset.id = r.id; t.textContent = r.n;
     svg.appendChild(t);
   }
   $('stage').replaceChildren(svg);

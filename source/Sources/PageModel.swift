@@ -46,7 +46,7 @@ enum PageLoader {
     static func load(named name: String) throws -> PageData {
         guard let url = Bundle.main.url(forResource: name, withExtension: "json") else {
             throw NSError(domain: "PaintedShelf", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "\(name).json is not in the app bundle. See ios/HANDOFF.md step 4."])
+                          userInfo: [NSLocalizedDescriptionKey: "\(name).json is not in the app bundle. See docs/HANDOFF-ALFRED.md step 4."])
         }
         let data = try Data(contentsOf: url)
         return try JSONDecoder().decode(PageData.self, from: data)

@@ -13,7 +13,7 @@ The page is drawn as SVG, so it stays small and sharp at any zoom.
 | `size` | `[width, height]` of the drawing space, e.g. `[1000, 1000]`. |
 | `palette` | The page's colors. Each is `{ "n": 1, "hex": "#d9a066", "name": "Honey", "symbol": "circle" }`. `symbol` is the colorblind-safe mark. |
 | `regions` | The tappable areas, below. |
-| `lines` | Optional SVG path data for the outline drawn on top of the fills. |
+| `lines` | Optional SVG path data for the outline layer, drawn on top of the fills. The outlines are filled shapes, drawn even-odd (so holes work), not strokes. |
 | `wake` | Wake-up layers, below. |
 | `seasons` | Optional. Missing means Seasons is greyed out. `reason` explains why. |
 | `story` | Optional. Palette shift per scene, set later. |
@@ -37,7 +37,7 @@ group of regions. The animation itself lives in the game, not the page file.
 2. Every `n` exists in the palette.
 3. Regions are drawn in list order and a tap goes to the topmost one, so a window
    can sit on a wall without cutting a hole in it. Nothing may be left unfilled between regions.
-4. Quick: 25-40 regions, 5-7 colors. Medium: 50-90, 8-12. Detailed/finale: 100-160, 12-16.
+4. Quick: up to about 50 regions (Kelly, Dec 29), 5-7 colors. Medium: 50-90, 8-12. Detailed/finale: 100-160, 12-16.
 5. Smallest tap is about 44 pt at default zoom. Smaller regions are allowed
    but counted, because the magnifier and Glide have to carry them.
 
@@ -45,7 +45,11 @@ group of regions. The animation itself lives in the game, not the page file.
 Per page: region count, color count, how many regions fall below 44 pt at the
 current zoom, and the smallest region. Per session: how many correct and wrong taps.
 
+## How a page is made
+`tools/trace.py` turns a Gemini picture into a page file: dark outlines become `lines`, the rest is
+sorted into palette colors, small areas are merged into their neighbors down to the region target, and
+each region is written as an outer polygon, largest first. Hand cleanup comes after.
+
 ## Not decided yet
-- How Gemini art becomes region data (trace, then clean up by hand, or by script).
 - Where the seasonal palettes and story palettes are stored.
-- Whether the game is a web app wrapped for iOS or native Swift (waiting on Kelly).
+- Nothing on platform: native Swift first, then web, then Android (Kelly, Dec 29).

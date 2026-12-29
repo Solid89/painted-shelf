@@ -13,9 +13,9 @@ No navigation, saving, sound or wake-up animation yet.
 ## Set up (once)
 1. Xcode: File > New > Project > iOS > App. Product name `PaintedShelf`, Interface SwiftUI,
    Language Swift. Minimum iOS 16 or later (the tap gesture needs 16). Save it in
-   `ios/` in this repo.
+   `ios/` in this repo (Alfred owns `ios/`; Claude owns everything else).
 2. Delete the template's `PaintedShelfApp.swift` and `ContentView.swift`.
-3. Add the five files in `ios/Sources/` to the app target (drag them in, tick "Add to targets").
+3. Add the five files in `source/Sources/` to the app target (drag them in, tick "Add to targets").
 4. Add `pages/sample.json` to the app target too. Tick "Copy items if needed" off, and check
    it appears under Build Phases > Copy Bundle Resources. Without this the app shows
    "Could not load the page".
