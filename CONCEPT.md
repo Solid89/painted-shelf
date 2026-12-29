@@ -81,7 +81,10 @@ feel alive, real game structure, and no ad/subscription pressure.
    spring, summer, autumn, winter, each its own palette and wake-up.
 4. Story — per book after the book is finished. Same 10 pages in story
    order with a palette shift; characters keep consistent colors.
-No stars, no guessing mechanics.
+No stars, no guessing mechanics. Mystery pages: numbers normal, line
+art under a dusk veil revealing as regions fill. Twist pages: special
+palette (sunset gradient, stained glass, rainbow coats), stronger
+wake-up.
 
 ### Tools
 Tap-fill, pencil, marker, watercolor, gel pen, gradient fill,
@@ -128,7 +131,8 @@ studio-consistent prices:
   (highlight, Glide, fill-all) is free.
 - Photo-to-page unlock (turn your own photos into coloring pages,
   on-device): $2.99 one-time. Mandala maker pro patterns in cosmetics.
-- Starter Bundle $2.99 (cosmetic pack + postcard frames). Cozy
+- Starter Bundle $2.99 (cosmetic pack + postcard frames; price kept
+  after credits dropped, Kelly Dec 29, 2026). Cozy
   Supporter Bundle $5.99 (golden book collectible, supporter badge,
   cosmetic pack).
 - Daily picture, holiday events, and all 8 launch worlds: free forever,
