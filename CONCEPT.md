@@ -423,3 +423,14 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
   Cottage at Sunset (detailed/twist); Gemini art into art/.
 - Platform build (Kelly): native Swift; SwiftUI core in source/,
   Alfred (Kelvin's Muse) owns top-level ios/ shell only.
+
+## Rulings — Dec 29, 2026 (afternoon)
+
+- **Merge small areas, keep the art.** Gemini pages run over region budget
+  (Window Cat ~42-53 areas, Cottage at Sunset ~146-287). Claude merges
+  small areas (stripes, stones, petals) down to budget rather than Gemini
+  redrawing simpler pages.
+- **Quick pages up to ~50 regions is fine** (was 25-40). Quick is about
+  feel; ~50 chunky regions with Glide still plays quick.
+- **Native Swift iOS first** (studio-wide, Dec 29): then web, then Android.
+  Claude owns everything outside `ios/`; Alfred owns top-level `ios/` only.
