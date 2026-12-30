@@ -468,3 +468,9 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
   wake-up, as the reward.
 - **Palette layout (Kelly):** along the bottom of the page screen
   (thumb zone, one-handed; page keeps full width).
+- **Window Cat redo verdict (Kelly, Dec 30):** 15 numbered regions /
+  5 colors / 0 below 44pt is fine for a quick page. Keep the 44pt tap
+  target; longer pages come from bigger Gemini shapes, not smaller taps.
+- **Auto-fill timing (Kelly, Dec 30):** details fill only when their
+  parent area is correctly filled — never on a different-color tap.
+- Cottage at Sunset trace cleared under the same rules; report counts.
