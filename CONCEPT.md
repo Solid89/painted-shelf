@@ -476,3 +476,22 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
 - Cottage at Sunset trace cleared under the same rules; report counts.
 - **Glide default (Kelly, Dec 30):** on by default for new players;
   toggleable off in settings.
+- **Moon (Kelly, Dec 30):** Window Cat's moon gets its own number,
+  not auto-fill with the panes.
+- **Asset route (Kelly, Dec 30):** Claude codes the UI kit (palette
+  pots, buttons, ribbon, frames) as vector shapes; Gemini makes ornate
+  pieces (tools, shelf ornaments) as true transparent PNGs.
+- **Region ladder (Kelly, Dec 30):** quick ~15 regions at normal zoom;
+  medium ~40 at 2x Glide zoom; detailed ~75 at 3x; finale ~100 at 4x.
+  Numbers show once Glide has zoomed in; taps stay 44pt. This narrows
+  "longer pages from bigger shapes": detailed pages lean on Glide zoom.
+  A detail must never cover a number position.
+- **Daily size (Kelly, Dec 30):** weekdays quick, Sunday medium
+  (was Sunday detailed).
+- **Alfred (Kelly, Dec 30):** not told yet; wait until the Swift
+  compiles (his Mac is where it compiles, so he hears when asked to build).
+- **Shop prices locked as drafted (Kelly, Dec 30):** side packs $1.99,
+  Unlock All $5.99, cosmetics $1.49-$1.99, photo-to-page $2.99,
+  Starter $2.99, Cozy Supporter $5.99.
+- **Shelf-home art (Kelly, Dec 30):** loading/title backdrop as-is,
+  plus art direction for the code-built shelf.
