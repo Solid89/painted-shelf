@@ -33,7 +33,7 @@ struct PageView: View {
             Rectangle().fill(Color.white)
             ForEach(vm.page.regions) { r in
                 (vm.paths[r.id] ?? Path()).applying(t)
-                    .fill(vm.filled.contains(r.id) ? vm.fillColor(for: r) : Color(white: 0.96))
+                    .fill(vm.filled.contains(r.id) ? vm.fillColor(for: r) : Color(white: 0.96), style: FillStyle(eoFill: true))
             }
             if let lines = vm.linePath {
                 lines.applying(t).fill(Color(red: 0.23, green: 0.14, blue: 0.09), style: FillStyle(eoFill: true))

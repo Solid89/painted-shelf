@@ -14,7 +14,7 @@ Method
 4. A region that is too small is either merged into the neighbour it shares the longest
    border with (same color), or kept as an "auto-fill detail": no number, own color, and it
    fills in when that neighbour (its parent) fills.
-5. Each region is written as an outer polygon. Numbered regions first, largest first, then
+5. Each region is written as polygons with their holes (drawn even-odd). Numbered regions first, largest first, then
    details on top (a tap goes to the topmost; a tap on a detail counts as a tap on its parent).
 Needs: numpy pillow scipy opencv-python-headless.
 """
@@ -192,13 +192,14 @@ def main():
     def outline(i):
         mask = (L == i).astype(np.uint8)
         grown = cv2.dilate(mask, np.ones((3, 3), np.uint8), iterations=1)
-        cnts, _ = cv2.findContours(grown, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cnts, hier = cv2.findContours(grown, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
         parts, area, polys = [], 0.0, []
-        for cnt in cnts:
+        for j, cnt in enumerate(cnts):              # outer outlines and holes; paths are drawn even-odd
             if cv2.contourArea(cnt) < 30: continue
             p = poly_path(cnt, 1.2)
             if p:
-                parts.append(p); area += cv2.contourArea(cnt)
+                parts.append(p)
+                if hier[0][j][3] == -1: area += cv2.contourArea(cnt)   # order by outer area
                 polys.append(cv2.approxPolyDP(cnt, 1.2, True).reshape(-1, 2).astype(np.int32))
         return "".join(parts), area, mask, polys
 
@@ -232,7 +233,8 @@ def main():
     for k, r in enumerate(nums, 1):
         ox, oy = r["label"]
         if owner[oy, ox] != k: covered_before += 1
-        vis = (owner == k).astype(np.uint8)
+        vis = ((owner == k) & ~ink).astype(np.uint8)       # keep numbers off outline ink too
+        if not vis.any(): vis = (owner == k).astype(np.uint8)
         if vis.any():
             dist = cv2.distanceTransform(np.pad(vis, 1), cv2.DIST_L2, 5)
             y, x = np.unravel_index(dist.argmax(), dist.shape)
@@ -265,7 +267,7 @@ def main():
     print(f"{a.id}: {initial} areas found -> {len(nums)} numbered regions + {len(dets)} auto-fill details, "
           f"{len(palette)} colors ({len(forced & set(numbered))} kept numbered by --keep or because they touch no solid neighbour); numbered below 44 pt at {a.ref_width_pt:.0f} pt wide: {below}; "
           f"smallest numbered side {min(sm):.0f} pt; zoom {zoom:g}x; numbers under a detail before fix {covered_before}, "
-          f"tightest number clearance {min(clearance):.0f} pt radius; kept-numbered points ok: {keep_ok}; file {len(json.dumps(page))//1024} KB; "
+          f"tightest number clearance {min(clearance):.0f} pt radius, {sum(1 for c in clearance if c < 9)} of {len(clearance)} under the 9 pt a 17 pt digit needs; kept-numbered points ok: {keep_ok}; file {len(json.dumps(page))//1024} KB; "
           f"{time.time()-t0:.1f}s to trace")
 
 

@@ -23,7 +23,8 @@ The page is drawn as SVG, so it stays small and sharp at any zoom.
 Each region is one closed, tappable shape:
 - `id`: unique within the page.
 - `n`: the palette number that fills it correctly.
-- `d`: SVG path data. It must be closed. Later regions draw on top of earlier ones.
+- `d`: SVG path data. It must be closed. Holes are extra subpaths: regions are filled and tapped
+  even-odd, so a ring-shaped region does not cover what sits inside it. Later regions draw on top of earlier ones.
 - `label`: `[x, y]` where the number is drawn. Must be inside the shape.
 - `layer`: optional, names the wake-up layer this region moves with.
 

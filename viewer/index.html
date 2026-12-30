@@ -29,7 +29,7 @@
 <body>
 <header>
   <h1 id="title">Painted Shelf: page viewer</h1>
-  <select id="pick"><option value="../pages/window-cat.json">window-cat.json</option><option value="../pages/cottage-at-sunset.json">cottage-at-sunset.json (detailed, 3x Glide zoom)</option><option value="../pages/sample.json">sample.json</option></select>
+  <select id="pick"><option value="../pages/attic-trunk.json">attic-trunk (detailed, 3x)</option><option value="../pages/bedroom-quilt.json">bedroom-quilt (medium, 2x)</option><option value="../pages/cottage-at-sunset.json">cottage-at-sunset (detailed, 3x)</option><option value="../pages/elephant-waterhole.json">elephant-waterhole (medium, 2x)</option><option value="../pages/garden-gate.json">garden-gate (quick, 1x)</option><option value="../pages/giraffe-at-the-acacia.json">giraffe-at-the-acacia (quick, 1x)</option><option value="../pages/kitchen-baking.json">kitchen-baking (medium, 2x)</option><option value="../pages/protea-bloom.json">protea-bloom (quick, 1x)</option><option value="../pages/rainy-porch.json">rainy-porch (medium, 2x)</option><option value="../pages/reading-nook.json">reading-nook (medium, 2x)</option><option value="../pages/teapot-and-cups.json">teapot-and-cups (quick, 1x)</option><option value="../pages/whole-cottage-at-dusk.json">whole-cottage-at-dusk (finale, 4x)</option><option value="../pages/window-cat.json">window-cat (quick, 1x)</option><option value="../pages/zebra-foal.json">zebra-foal (quick, 1x)</option><option value="../pages/sample.json">sample.json</option></select>
   <button id="zin">Zoom +</button><button id="zout">Zoom −</button><button id="reset">Reset page</button>
 </header>
 <div id="stage"></div>
@@ -66,7 +66,7 @@ function build() {
   svg.style.aspectRatio = `${W} / ${H}`;
   for (const r of page.regions) {
     const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', r.d); p.setAttribute('class', 'region'); p.setAttribute('fill', '#f4f1ea');
+    p.setAttribute('d', r.d); p.setAttribute('class', 'region'); p.setAttribute('fill', '#f4f1ea'); p.setAttribute('fill-rule', 'evenodd');
     p.dataset.id = r.id;
     p.addEventListener('pointerdown', e => {
       const real = r.auto ? page.regions.find(q => q.id === r.auto) : r;     // a tap on a detail counts as a tap on its parent

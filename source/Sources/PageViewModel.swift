@@ -32,7 +32,7 @@ final class PageViewModel: ObservableObject {
 
     /// point is in drawing units. The topmost region under the point gets the tap.
     func tap(at point: CGPoint) {
-        guard let hit = page.regions.last(where: { paths[$0.id]?.contains(point) == true }) else { return }
+        guard let hit = page.regions.last(where: { paths[$0.id]?.contains(point, eoFill: true) == true }) else { return }
         // A tap on an auto-fill detail counts as a tap on its parent region.
         let region = hit.auto.flatMap { pid in page.regions.first(where: { $0.id == pid }) } ?? hit
         if filled.contains(region.id) { return }
