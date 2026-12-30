@@ -12,10 +12,12 @@ struct PaletteColor: Codable, Identifiable {
 
 struct Region: Codable, Identifiable {
     let id: String
-    let n: Int            // palette number that fills it correctly
+    let n: Int?           // palette number that fills it correctly (nil for auto-fill details)
     let d: String         // SVG path data, absolute commands only (M L H V C Z)
-    let label: [Double]   // [x, y] where the number is drawn
+    let label: [Double]?  // [x, y] where the number is drawn (nil for auto-fill details)
     let layer: String?    // wake-up layer name, if any
+    let hex: String?      // auto-fill details only: their own color
+    let auto: String?     // auto-fill details only: id of the numbered region they fill with
 }
 
 struct WakeLayer: Codable {

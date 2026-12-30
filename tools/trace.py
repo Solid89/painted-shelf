@@ -2,13 +2,20 @@
 """Turn a Gemini page picture into region data (docs/REGION-FORMAT.md, v0).
 
 Usage: trace.py art/window-cat.jpg pages/window-cat.json --id window-cat \
-         --title "Window Cat" --world cozy-cottage --tier quick --colors 7 --target 50
+         --title "Window Cat" --world cozy-cottage --tier quick --colors 7
 
-Method: dark outline pixels become the `lines` layer. Every other pixel is put into
-one of K palette colors (k-means). Same-color pixels that touch form one region. Small
-regions are merged into the neighbour they share the longest border with until the page
-is under the region target. Each region is written as an outer polygon; regions are
-listed largest first so smaller ones sit on top (a tap goes to the topmost).
+Method
+1. Dark outline pixels become the `lines` layer.
+2. Every other pixel goes to one of K palette colors (k-means). Same-color pixels that
+   touch form one region.
+3. Numbers rule (Kelly, Dec 29): a region only gets a number if its number fits on a
+   phone screen. Reference screen: page 390 pt wide. A numbered region needs its shorter
+   box side >= --min-side-pt (44) and an inscribed circle >= --min-circle-pt (30).
+4. A region that is too small is either merged into the neighbour it shares the longest
+   border with (same color), or kept as an "auto-fill detail": no number, own color, and it
+   fills in when that neighbour (its parent) fills.
+5. Each region is written as an outer polygon. Numbered regions first, largest first, then
+   details on top (a tap goes to the topmost; a tap on a detail counts as a tap on its parent).
 Needs: numpy pillow scipy opencv-python-headless.
 """
 import argparse, json, time
@@ -24,20 +31,8 @@ NAMES = {"Night blue": (50, 70, 110), "Wood brown": (118, 73, 44), "Curtain red"
          "Gold": (240, 190, 90), "Peach": (240, 185, 140), "Rose": (225, 120, 130),
          "Deep brown": (90, 55, 35), "Sky blue": (140, 200, 232), "Lilac": (160, 130, 190),
          "Stone grey": (150, 150, 145), "Pink": (240, 150, 170), "Sunset red": (230, 95, 85),
-         "Yellow": (250, 225, 110), "Green": (120, 170, 90), "Tan": (210, 170, 110)}
-
-
-def neighbours(L):
-    """Shared border length between every pair of touching labels."""
-    a = np.concatenate([L[:, :-1].ravel(), L[:-1, :].ravel()])
-    b = np.concatenate([L[:, 1:].ravel(), L[1:, :].ravel()])
-    m = a != b
-    lo, hi = np.minimum(a[m], b[m]), np.maximum(a[m], b[m])
-    keys, counts = np.unique(lo.astype(np.int64) * 1_000_000 + hi, return_counts=True)
-    pairs = {}
-    for k, c in zip(keys, counts):
-        pairs[(int(k // 1_000_000), int(k % 1_000_000))] = int(c)
-    return pairs
+         "Yellow": (250, 225, 110), "Green": (120, 170, 90), "Tan": (210, 170, 110),
+         "Light wood": (169, 115, 74)}
 
 
 def poly_path(cnt, eps):
@@ -54,106 +49,169 @@ def main():
     ap.add_argument("--id", required=True); ap.add_argument("--title", required=True)
     ap.add_argument("--world", default="cozy-cottage"); ap.add_argument("--tier", default="quick")
     ap.add_argument("--kind", default="normal")
-    ap.add_argument("--colors", type=int, default=7); ap.add_argument("--target", type=int, default=50)
-    ap.add_argument("--min-area", type=int, default=500)
+    ap.add_argument("--colors", type=int, default=7)
+    ap.add_argument("--min-side-pt", type=float, default=44)
+    ap.add_argument("--min-circle-pt", type=float, default=30)
+    ap.add_argument("--ref-width-pt", type=float, default=390)
     ap.add_argument("--ink", type=int, default=55)
     a = ap.parse_args()
     t0 = time.time()
 
     im = np.asarray(Image.open(a.src).convert("RGB"))
     H, W = im.shape[:2]
+    scale = a.ref_width_pt / W                      # points per drawing unit
+    min_side = a.min_side_pt / scale
+    min_circle = a.min_circle_pt / scale
     lum = im.astype(float).mean(2)
     ink_core = (lum < a.ink).astype(np.uint8)
     ink = cv2.dilate(ink_core, np.ones((3, 3), np.uint8), iterations=1).astype(bool)
 
-    # palette from non-outline pixels
     px = im[~ink].astype(float)
     rng = np.random.default_rng(1)
     sample = px[rng.choice(len(px), min(60000, len(px)), replace=False)]
     centers, _ = kmeans2(sample, a.colors, minit="++", seed=1)
     d = ((im[:, :, None, :].astype(float) - centers[None, None]) ** 2).sum(3)
     pal = d.argmin(2).astype(np.uint8)
-    # outline pixels take the palette of the nearest non-outline pixel
     idx = ndi.distance_transform_edt(ink, return_distances=False, return_indices=True)
     pal = pal[idx[0], idx[1]]
     pal = cv2.medianBlur(pal, 5)
 
-    # regions = touching same-color pixels
-    L = np.zeros((H, W), np.int32); n = 0; region_pal = {}
+    L = np.zeros((H, W), np.int32); n = 0; rpal = {}
     for c in range(a.colors):
         lab, k = ndi.label(pal == c)
         L[lab > 0] = lab[lab > 0] + n
-        for i in range(1, k + 1): region_pal[n + i] = c
+        for i in range(1, k + 1): rpal[n + i] = c
         n += k
     initial = len(np.unique(L))
 
-    # merge small regions into the neighbour with the longest shared border
-    while True:
-        ids, areas = np.unique(L, return_counts=True)
-        small = int(np.argmin(areas))
-        if len(ids) <= a.target and areas[small] >= a.min_area:
-            break
-        victim = int(ids[small])
-        nb = {}
-        for (p, q), c in neighbours(L).items():
-            if p == victim: nb[q] = c
-            elif q == victim: nb[p] = c
-        if not nb: break
-        target = max(nb, key=nb.get)
-        L[L == victim] = target
-    ids = [int(i) for i in np.unique(L)]
+    def crop(i, pad=0):
+        sl = ndi.find_objects((L == i).astype(np.uint8))[0]
+        y0, y1 = max(sl[0].start - pad, 0), min(sl[0].stop + pad, H)
+        x0, x1 = max(sl[1].start - pad, 0), min(sl[1].stop + pad, W)
+        return y0, y1, x0, x1
 
-    # palette numbers, 1..K by first use, and display colors from the real picture
-    used = sorted({region_pal[i] for i in ids})
-    num = {c: i + 1 for i, c in enumerate(used)}
+    stats = {}
+    def get_stats(i):
+        if i not in stats:
+            y0, y1, x0, x1 = crop(i)
+            m = (L[y0:y1, x0:x1] == i)
+            dist = ndi.distance_transform_edt(np.pad(m, 1))
+            stats[i] = (min(y1 - y0, x1 - x0), 2 * dist.max(), int(m.sum()))
+        return stats[i]
+
+    def too_small(i):
+        side, circle, _ = get_stats(i)
+        return side < min_side or circle < min_circle
+
+    def borders(i):
+        y0, y1, x0, x1 = crop(i, 2)
+        sub = L[y0:y1, x0:x1]; m = sub == i
+        ring = cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~m
+        labs, cnt = np.unique(sub[ring], return_counts=True)
+        return {int(l): int(c) for l, c in zip(labs, cnt) if l != i}
+
+    parent = {}                                     # detail id -> parent id
+    live = set(int(i) for i in np.unique(L))
+    while True:
+        cand = [i for i in live if i not in parent and too_small(i)]
+        if not cand: break
+        v = min(cand, key=lambda i: get_stats(i)[2])
+        nb = borders(v)
+        if not nb:
+            parent[v] = None; continue
+        solid = {l: c for l, c in nb.items() if l not in parent}
+        best = max(solid or nb, key=(solid or nb).get)
+        if best in parent and best not in solid:    # only detail neighbours: use their parent
+            best = parent[best] or best
+        if rpal[v] == rpal[best] and best not in parent:
+            L[L == v] = best; live.discard(v); stats.pop(best, None); stats.pop(v, None)
+            for k2, p2 in list(parent.items()):
+                if p2 == v: parent[k2] = best
+        else:
+            parent[v] = best
+
+    def root(i):
+        seen = 0
+        while parent.get(i) is not None and seen < 50:
+            i = parent[i]; seen += 1
+        return i
+    numbered = [i for i in live if i not in parent]
+    details = [i for i in live if i in parent]
+    for i in list(details):
+        if root(i) in parent:                       # orphan detail (no numbered neighbour)
+            numbered.append(i); details.remove(i); parent.pop(i)
+
+    used = sorted({rpal[i] for i in numbered})
+    num = {c: k + 1 for k, c in enumerate(used)}
     palette = []
     for c in used:
-        mask = (pal == c) & ~ink
-        rgb = im[mask].mean(0).round().astype(int)
+        m = np.zeros((H, W), bool)
+        for i in numbered:
+            if rpal[i] == c: m |= (L == i)
+        rgb = im[m & ~ink].mean(0).round().astype(int)
         name = min(NAMES, key=lambda nm: sum((rgb[j] - NAMES[nm][j]) ** 2 for j in range(3)))
         palette.append({"n": num[c], "hex": "#%02x%02x%02x" % tuple(rgb), "name": name,
                         "symbol": SYMBOLS[num[c] - 1]})
     seen = {}
-    for p in palette:                       # keep names unique
+    for p in palette:
         seen[p["name"]] = seen.get(p["name"], 0) + 1
         if seen[p["name"]] > 1: p["name"] += f" {seen[p['name']]}"
 
-    # one polygon per region (outer outline only), biggest first
-    regions = []
-    for i in ids:
-        # merged regions can be several pieces; keep each as one region only if connected
+    def outline(i):
         mask = (L == i).astype(np.uint8)
         grown = cv2.dilate(mask, np.ones((3, 3), np.uint8), iterations=1)
         cnts, _ = cv2.findContours(grown, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if not cnts: continue
-        ds = []
-        parts = []
+        parts, area = [], 0.0
         for cnt in cnts:
             if cv2.contourArea(cnt) < 30: continue
             p = poly_path(cnt, 1.2)
-            if p: parts.append(p); ds.append(cv2.contourArea(cnt))
-        if not parts: continue
-        dist = cv2.distanceTransform(np.pad(mask, 1), cv2.DIST_L2, 5)   # pad: page edge is not open space
-        y, x = np.unravel_index(dist.argmax(), dist.shape)
-        x -= 1; y -= 1
-        regions.append({"area": sum(ds), "id": "", "n": num[region_pal[i]], "d": "".join(parts),
-                        "label": [int(x), int(y)]})
-    regions.sort(key=lambda r: -r["area"])
-    for k, r in enumerate(regions, 1):
-        r["id"] = f"r{k:02d}"; del r["area"]
+            if p: parts.append(p); area += cv2.contourArea(cnt)
+        return "".join(parts), area, mask
 
-    # outline layer: filled (even-odd) shapes of the dark pixels
+    nums, dets = [], []
+    for i in numbered:
+        d_, area, mask = outline(i)
+        if not d_: continue
+        dist = cv2.distanceTransform(np.pad(mask, 1), cv2.DIST_L2, 5)
+        y, x = np.unravel_index(dist.argmax(), dist.shape)
+        nums.append({"_i": i, "_a": area, "n": num[rpal[i]], "d": d_, "label": [int(x) - 1, int(y) - 1]})
+    nums.sort(key=lambda r: -r["_a"])
+    ident = {}
+    for k, r in enumerate(nums, 1):
+        r["id"] = f"r{k:02d}"; ident[r["_i"]] = r["id"]
+    for i in details:
+        d_, area, mask = outline(i)
+        pr = ident.get(root(i))
+        if not d_ or pr is None: continue
+        rgb = im[(L == i) & ~ink].mean(0).round().astype(int) if ((L == i) & ~ink).any() else (0, 0, 0)
+        dets.append({"_a": area, "d": d_, "hex": "#%02x%02x%02x" % tuple(rgb), "auto": pr})
+    dets.sort(key=lambda r: -r["_a"])
+    for k, r in enumerate(dets, 1): r["id"] = f"d{k:02d}"
+    regions = []
+    for r in nums:
+        regions.append({"id": r["id"], "n": r["n"], "d": r["d"], "label": r["label"]})
+    for r in dets:
+        regions.append({"id": r["id"], "d": r["d"], "hex": r["hex"], "auto": r["auto"]})
+
     cnts, _ = cv2.findContours(ink_core, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
-    lines = "".join(p for p in (poly_path(c, 0.8) for c in cnts if cv2.contourArea(c) >= 6
-                                or len(c) > 12) if p)
+    lines = "".join(p for p in (poly_path(c, 0.8) for c in cnts
+                                if cv2.contourArea(c) >= 6 or len(c) > 12) if p)
 
     page = {"format": 0, "id": a.id, "title": a.title, "world": a.world, "tier": a.tier,
             "kind": a.kind, "size": [W, H], "palette": palette, "regions": regions,
             "lines": lines, "wake": {"layers": []}}
     with open(a.out, "w") as f:
         json.dump(page, f, separators=(",", ":"))
-    print(f"{a.id}: {initial} regions before merging, {len(regions)} after, "
-          f"{len(palette)} colors, file {len(json.dumps(page))//1024} KB, "
+
+    # report, at the reference phone width
+    sm = []
+    for r in nums:
+        ys, xs = np.nonzero(L == r["_i"])
+        sm.append(min(np.ptp(ys) + 1, np.ptp(xs) + 1) * scale)
+    below = sum(1 for s in sm if s < 44)
+    print(f"{a.id}: {initial} areas found -> {len(nums)} numbered regions + {len(dets)} auto-fill details, "
+          f"{len(palette)} colors; numbered below 44 pt at {a.ref_width_pt:.0f} pt wide: {below}; "
+          f"smallest numbered side {min(sm):.0f} pt; file {len(json.dumps(page))//1024} KB; "
           f"{time.time()-t0:.1f}s to trace")
 
 

@@ -27,15 +27,18 @@ final class PageViewModel: ObservableObject {
     }
 
     func remaining(for n: Int) -> Int {
-        page.regions.filter { $0.n == n && !filled.contains($0.id) }.count
+        page.regions.filter { $0.auto == nil && $0.n == n && !filled.contains($0.id) }.count
     }
 
     /// point is in drawing units. The topmost region under the point gets the tap.
     func tap(at point: CGPoint) {
-        guard let region = page.regions.last(where: { paths[$0.id]?.contains(point) == true }) else { return }
+        guard let hit = page.regions.last(where: { paths[$0.id]?.contains(point) == true }) else { return }
+        // A tap on an auto-fill detail counts as a tap on its parent region.
+        let region = hit.auto.flatMap { pid in page.regions.first(where: { $0.id == pid }) } ?? hit
         if filled.contains(region.id) { return }
         if region.n == selected {
             filled.insert(region.id)
+            for detail in page.regions where detail.auto == region.id { filled.insert(detail.id) }
             rightTaps += 1
         } else {
             wrongTaps += 1                    // nothing fills; the number pulses once
@@ -50,12 +53,21 @@ final class PageViewModel: ObservableObject {
     /// Regions whose shorter side is under `points` on screen at this scale.
     /// Uses the real bounding box, so curved regions are measured too.
     func smallRegions(scale: CGFloat, points: CGFloat = 44) -> [(id: String, size: CGFloat)] {
-        page.regions.compactMap { (r: Region) -> (id: String, size: CGFloat)? in
+        page.regions.filter { $0.auto == nil }.compactMap { (r: Region) -> (id: String, size: CGFloat)? in
             guard let box = paths[r.id]?.boundingRect else { return nil }
             let m = min(box.width, box.height) * scale
             if m < points { return (id: r.id, size: m) }
             return nil
         }
+    }
+
+    var numberedCount: Int { page.regions.filter { $0.auto == nil }.count }
+    var detailCount: Int { page.regions.count - numberedCount }
+    var numberedFilled: Int { page.regions.filter { $0.auto == nil && filled.contains($0.id) }.count }
+
+    func fillColor(for r: Region) -> Color {
+        if let hex = r.hex { return Color(hex: hex) }
+        return color(for: r.n ?? 0)
     }
 
     func reset() {

@@ -25,6 +25,11 @@ Each region is one closed, tappable shape:
 - `d`: SVG path data. It must be closed. Later regions draw on top of earlier ones.
 - `label`: `[x, y]` where the number is drawn. Must be inside the shape.
 - `layer`: optional, names the wake-up layer this region moves with.
+
+### Auto-fill details (Kelly, Dec 29)
+Tiny areas get no number. They are written as `{ "id", "d", "hex", "auto": "<parent region id>" }`:
+no `n` and no `label`. A detail fills with its own `hex` when its parent fills, and a tap on a
+detail counts as a tap on the parent. Details are listed after all numbered regions so they draw on top.
 - `veil`: optional, only for mystery pages. Line-art-only until filled.
 
 ## Wake-up layers
@@ -33,17 +38,18 @@ Each region is one closed, tappable shape:
 group of regions. The animation itself lives in the game, not the page file.
 
 ## Rules for a valid page
-1. Every region is closed and has a label point inside it.
+1. Every numbered region is closed and has a label point inside it. A number only exists where
+   it fits: shorter box side at least 44 pt and an inscribed circle of at least 30 pt on a 390 pt wide page.
 2. Every `n` exists in the palette.
 3. Regions are drawn in list order and a tap goes to the topmost one, so a window
    can sit on a wall without cutting a hole in it. Nothing may be left unfilled between regions.
-4. Quick: up to about 50 regions (Kelly, Dec 29), 5-7 colors. Medium: 50-90, 8-12. Detailed/finale: 100-160, 12-16.
-5. Smallest tap is about 44 pt at default zoom. Smaller regions are allowed
-   but counted, because the magnifier and Glide have to carry them.
+4. Quick: up to about 50 numbered regions (Kelly, Dec 29), 5-7 colors. Medium: 50-90, 8-12. Detailed/finale: 100-160, 12-16.
+5. No numbered region below 44 pt at default zoom (Kelly: 26 of 45 was not acceptable). Anything
+   smaller is merged into a same-color neighbor or becomes an auto-fill detail.
 
 ## What the viewer reports (for the format test)
-Per page: region count, color count, how many regions fall below 44 pt at the
-current zoom, and the smallest region. Per session: how many correct and wrong taps.
+Per page: numbered region count, auto-fill detail count, color count, how many numbered regions
+fall below 44 pt at the current zoom, and the smallest. Per session: how many correct and wrong taps.
 
 ## How a page is made
 `tools/trace.py` turns a Gemini picture into a page file: dark outlines become `lines`, the rest is

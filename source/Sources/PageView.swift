@@ -33,19 +33,19 @@ struct PageView: View {
             Rectangle().fill(Color.white)
             ForEach(vm.page.regions) { r in
                 (vm.paths[r.id] ?? Path()).applying(t)
-                    .fill(vm.filled.contains(r.id) ? vm.color(for: r.n) : Color(white: 0.96))
+                    .fill(vm.filled.contains(r.id) ? vm.fillColor(for: r) : Color(white: 0.96))
             }
             if let lines = vm.linePath {
                 lines.applying(t).fill(Color(red: 0.23, green: 0.14, blue: 0.09), style: FillStyle(eoFill: true))
             }
             ForEach(vm.page.regions) { r in
-                if !vm.filled.contains(r.id) {
-                    Text("\(r.n)")
+                if r.auto == nil, let n = r.n, let label = r.label, !vm.filled.contains(r.id) {
+                    Text("\(n)")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundColor(Color(white: 0.2))
                         .scaleEffect(vm.pulseID == r.id ? 1.7 : 1)
                         .animation(.easeOut(duration: 0.2), value: vm.pulseID)
-                        .position(x: CGFloat(r.label[0]) * scale, y: CGFloat(r.label[1]) * scale)
+                        .position(x: CGFloat(label[0]) * scale, y: CGFloat(label[1]) * scale)
                         .allowsHitTesting(false)
                 }
             }
@@ -88,9 +88,9 @@ struct PageView: View {
         let small = vm.smallRegions(scale: scale)
         let smallest = small.map { $0.size }.min()
         return VStack(spacing: 4) {
-            Text("\(vm.page.tier): \(vm.page.regions.count) regions, \(vm.page.palette.count) colors")
-            Text("Filled \(vm.filled.count)/\(vm.page.regions.count)  ·  right \(vm.rightTaps)  ·  wrong \(vm.wrongTaps)")
-            Text("Below 44 pt: \(small.count)" + (smallest.map { String(format: "  ·  smallest %.0f pt", $0) } ?? ""))
+            Text("\(vm.page.tier): \(vm.numberedCount) numbered regions + \(vm.detailCount) auto-fill details, \(vm.page.palette.count) colors")
+            Text("Filled \(vm.numberedFilled)/\(vm.numberedCount)  ·  right \(vm.rightTaps)  ·  wrong \(vm.wrongTaps)")
+            Text("Numbered below 44 pt: \(small.count)" + (smallest.map { String(format: "  ·  smallest %.0f pt", $0) } ?? ""))
             Button("Reset page") { vm.reset() }
                 .buttonStyle(.bordered)
         }

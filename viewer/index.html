@@ -67,7 +67,11 @@ function build() {
   for (const r of page.regions) {
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('d', r.d); p.setAttribute('class', 'region'); p.setAttribute('fill', '#f4f1ea');
-    p.dataset.id = r.id; p.addEventListener('pointerdown', e => tap(r, p, e));
+    p.dataset.id = r.id;
+    p.addEventListener('pointerdown', e => {
+      const real = r.auto ? page.regions.find(q => q.id === r.auto) : r;     // a tap on a detail counts as a tap on its parent
+      tap(real, svg.querySelector(`path[data-id="${real.id}"]`), e);
+    });
     svg.appendChild(p);
   }
   if (page.lines) {
@@ -76,7 +80,7 @@ function build() {
     l.style.pointerEvents = 'none';
     svg.appendChild(l);
   }
-  for (const r of page.regions) {
+  for (const r of page.regions.filter(q => !q.auto)) {
     const t = document.createElementNS(NS, 'text');
     t.setAttribute('x', r.label[0]); t.setAttribute('y', r.label[1]);
     t.setAttribute('class', 'num'); t.setAttribute('font-size', W * 0.04); t.dataset.id = r.id; t.textContent = r.n;
@@ -96,6 +100,9 @@ function tap(r, p, e) {
   } else {
     right++; filled.add(r.id);
     p.setAttribute('fill', page.palette.find(c => c.n === r.n).hex);
+    for (const dt of page.regions.filter(q => q.auto === r.id)) {            // auto-fill details fill with their parent
+      filled.add(dt.id); svg.querySelector(`path[data-id="${dt.id}"]`).setAttribute('fill', dt.hex);
+    }
     svg.querySelector(`text[data-id="${r.id}"]`).remove();
     drawPalette();
   }
@@ -104,7 +111,7 @@ function tap(r, p, e) {
 
 function drawPalette() {
   $('palette').replaceChildren(...page.palette.map(c => {
-    const left = page.regions.filter(r => r.n === c.n && !filled.has(r.id)).length;
+    const left = page.regions.filter(r => !r.auto && r.n === c.n && !filled.has(r.id)).length;
     const b = document.createElement('div');
     b.className = 'sw' + (c.n === selected ? ' on' : '') + (left === 0 ? ' done' : '');
     b.style.background = c.hex; b.textContent = c.n; b.title = `${c.name} (${left} left)`;
@@ -117,12 +124,15 @@ function applyZoom() { svg.style.width = `${zoom * 100}%`; svg.style.maxWidth = 
 
 function stats() {                              // the numbers the format test needs
   const px = svg.getBoundingClientRect().width / page.size[0];   // screen px per drawing unit
-  const small = page.regions.map(r => ({ id: r.id, m: Math.min(...bbox(r.d)) * px })).filter(r => r.m < 44);
-  const smallest = page.regions.map(r => Math.min(...bbox(r.d)) * px).reduce((a, b) => Math.min(a, b), Infinity);
+  const numbered = page.regions.filter(r => !r.auto), details = page.regions.length - numbered.length;
+  const sizes = numbered.map(r => ({ id: r.id, m: Math.min(...bbox(r.d)) * px }));
+  const small = sizes.filter(r => r.m < 44);
+  const smallest = sizes.reduce((a, b) => Math.min(a, b.m), Infinity);
+  const doneN = numbered.filter(r => filled.has(r.id)).length;
   $('stats').textContent =
-    `${page.tier}: ${page.regions.length} regions, ${page.palette.length} colors\n` +
-    `Filled ${filled.size}/${page.regions.length}  ·  right taps ${right}  ·  wrong taps ${wrong}\n` +
-    `Below 44 px at this zoom: ${small.length}  ·  smallest region ${smallest.toFixed(0)} px` +
+    `${page.tier}: ${numbered.length} numbered regions + ${details} auto-fill details, ${page.palette.length} colors\n` +
+    `Filled ${doneN}/${numbered.length}  ·  right taps ${right}  ·  wrong taps ${wrong}\n` +
+    `Numbered below 44 px at this zoom: ${small.length}  ·  smallest ${smallest.toFixed(0)} px` +
     (small.length ? `  (${small.map(s => s.id).join(', ')})` : '');
 }
 
