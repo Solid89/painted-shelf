@@ -495,3 +495,10 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
   Starter $2.99, Cozy Supporter $5.99.
 - **Shelf-home art (Kelly, Dec 30):** loading/title backdrop as-is,
   plus art direction for the code-built shelf.
+- **Build now, playable slice first (Kelly, Dec 30):** stop making art;
+  build with what exists (icon, shelf-home, 14 pages: Cozy Cottage 10,
+  Safari 4). Slice = loading/title from shelf-home art, code-built shelf
+  home (spines fill), Guided + Cozy, Glide, wake-up, Signed & Shelved,
+  first launch into Window Cat, palette bottom, per-mode progress saved.
+  Claude codes UI + tool stand-ins; Gemini pieces later. Seasons, Story,
+  shop, daily after Kelly feels the slice.
