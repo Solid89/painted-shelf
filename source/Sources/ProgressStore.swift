@@ -1,0 +1,42 @@
+import Foundation
+
+/// What the player has done on one page in one mode. Only numbered regions are stored;
+/// auto-fill details are worked out again from their parents.
+struct PageProgress: Codable {
+    var filled: [String] = []
+    var selected: Int? = nil
+}
+
+/// Saves constantly and locally. iCloud sync will wrap this later (Kelly's standing ruling).
+enum ProgressStore {
+    private static let defaults = UserDefaults.standard
+
+    private static func key(_ pageID: String, _ mode: String) -> String {
+        "ps.progress.\(mode).\(pageID)"
+    }
+
+    static func load(pageID: String, mode: String = "guided") -> PageProgress {
+        guard let data = defaults.data(forKey: key(pageID, mode)),
+              let progress = try? JSONDecoder().decode(PageProgress.self, from: data) else {
+            return PageProgress()
+        }
+        return progress
+    }
+
+    static func save(_ progress: PageProgress, pageID: String, mode: String = "guided") {
+        if let data = try? JSONEncoder().encode(progress) {
+            defaults.set(data, forKey: key(pageID, mode))
+        }
+    }
+
+    static var hasLaunched: Bool {
+        get { defaults.bool(forKey: "ps.launched") }
+        set { defaults.set(newValue, forKey: "ps.launched") }
+    }
+
+    /// Glide is on by default for new players and can be turned off (Kelly, Dec 30).
+    static var glideOn: Bool {
+        get { (defaults.object(forKey: "ps.glide") as? Bool) ?? true }
+        set { defaults.set(newValue, forKey: "ps.glide") }
+    }
+}

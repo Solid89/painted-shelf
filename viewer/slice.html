@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Painted Shelf: slice check (web)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1d1a22; color: #f3ece0; font: 15px/1.4 system-ui, sans-serif;
+         display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  header { padding: 6px 12px; display: flex; gap: 8px; align-items: center; }
+  header h1 { font-size: 15px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { font: inherit; padding: 0 12px; border-radius: 8px; border: 1px solid #5b5566; background: #2c2834;
+           color: inherit; min-height: 44px; min-width: 44px; }
+  button.on { background: #4b3f86; }
+  #stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; background: #15131a; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .55s ease-in-out; }
+  #world.drag { transition: none; }
+  svg { display: block; background: #fff; border-radius: 4px; }
+  .region { stroke: none; cursor: pointer; }
+  .num { font-family: system-ui; font-weight: 700; fill: #2a2020; text-anchor: middle; dominant-baseline: central;
+         pointer-events: none; }
+  .pulse { animation: pulse .45s ease-out; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulse { 40% { transform: scale(1.6); fill: #d33; } }
+  #palette { display: flex; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); overflow-x: auto; justify-content: safe center; }
+  .sw { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; border: 3px solid transparent;
+        display: grid; place-items: center; font-weight: 700; color: #222; cursor: pointer; }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #7a6cff; }
+  .sw.done { opacity: .3; }
+  #done { position: absolute; inset: 0; display: none; place-items: center; background: #000a; text-align: center; }
+  #done.show { display: grid; }
+  #info { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #b9b0c4; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Painted Shelf</h1>
+  <button id="glide" class="on" title="Glide">Glide</button>
+  <button id="zout">−</button><button id="zin">+</button>
+  <button id="reset" title="Start this page again">↺</button>
+</header>
+<div id="stage"><div id="world"></div><div id="info"></div>
+  <div id="done"><div><h2>Page complete</h2><p>(The wake-up animation comes later.)</p><button id="again">Close</button></div></div>
+</div>
+<div id="palette"></div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const NUM_PT = 17;                       // numbers stay this size on screen at every zoom
+const store = {
+  get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let page, svg, filled, selected, zoom, tx, ty, fit, glideOn = store.get('ps.glide', true);
+const stage = $('stage'), world = $('world');
+const numbered = () => page.regions.filter(r => !r.auto);
+const pageZoom = () => Math.max(page.zoom || 1, 1);
+
+async function start() {
+  const wanted = new URLSearchParams(location.search).get('page');
+  const first = !store.get('ps.launched', false);
+  const id = wanted || 'window-cat';               // first launch goes straight into Window Cat
+  page = await (await fetch(`../pages/${id}.json`)).json();
+  store.set('ps.launched', true);
+  const saved = store.get(`ps.progress.guided.${page.id}`, { filled: [], selected: null });
+  filled = new Set(saved.filled);
+  selected = saved.selected || page.palette[0].n;   // first color pre-selected
+  $('title').textContent = page.title;
+  build();
+  if (first) info('first launch');
+  requestAnimationFrame(() => { layout(); glideIfNeeded(true); });
+}
+
+function build() {
+  const [W, H] = page.size;
+  svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  for (const r of page.regions) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', r.d); p.setAttribute('class', 'region'); p.setAttribute('fill-rule', 'evenodd');
+    p.setAttribute('fill', '#f4f1ea'); p.dataset.id = r.id;
+    p.addEventListener('click', e => tap(r, e));
+    svg.appendChild(p);
+  }
+  const l = document.createElementNS(NS, 'path');
+  l.setAttribute('d', page.lines); l.setAttribute('fill', '#3a2318'); l.setAttribute('fill-rule', 'evenodd');
+  l.style.pointerEvents = 'none'; svg.appendChild(l);
+  for (const r of numbered()) {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', r.label[0]); t.setAttribute('y', r.label[1]); t.setAttribute('class', 'num');
+    t.dataset.id = r.id; t.textContent = r.n; svg.appendChild(t);
+  }
+  world.replaceChildren(svg);
+  for (const r of page.regions) if (r.auto ? filled.has(r.auto) : filled.has(r.id)) paint(r);
+  drawPalette();
+}
+
+function paint(r) {
+  const p = svg.querySelector(`path[data-id="${r.id}"]`);
+  p.setAttribute('fill', r.hex || page.palette.find(c => c.n === r.n).hex);
+  const t = svg.querySelector(`text[data-id="${r.id}"]`); if (t) t.remove();
+}
+
+function layout() {                              // fit the page into the stage, then place the view
+  const [W, H] = page.size, vw = stage.clientWidth, vh = stage.clientHeight;
+  fit = Math.min(vw / W, vh / H);
+  svg.setAttribute('width', W * fit); svg.setAttribute('height', H * fit);
+  zoom = zoom || 1;
+  clampView(); applyView(false);
+}
+
+function clampView() {
+  const [W, H] = page.size, vw = stage.clientWidth, vh = stage.clientHeight;
+  const cw = W * fit * zoom, ch = H * fit * zoom;
+  tx = cw <= vw ? (vw - cw) / 2 : Math.min(0, Math.max(vw - cw, tx));
+  ty = ch <= vh ? (vh - ch) / 2 : Math.min(0, Math.max(vh - ch, ty));
+}
+
+function applyView(animate = true) {
+  world.classList.toggle('drag', !animate);
+  world.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
+  const showNums = zoom >= pageZoom() - 0.01;          // numbers appear once the view is zoomed far enough
+  const size = NUM_PT / (fit * zoom);                    // fixed on-screen size
+  svg.querySelectorAll('.num').forEach(t => { t.setAttribute('font-size', size); t.style.display = showNums ? '' : 'none'; });
+  info(`zoom ${zoom.toFixed(1)}x of page ${pageZoom()}x · ${remaining()} regions left`);
+}
+
+const remaining = () => numbered().filter(r => !filled.has(r.id)).length;
+const left = n => numbered().filter(r => r.n === n && !filled.has(r.id));
+function info(s) { $('info').textContent = s; }
+
+function viewRect() {                            // visible part of the page, in drawing units
+  const sc = fit * zoom, vw = stage.clientWidth, vh = stage.clientHeight;
+  return { x0: -tx / sc, y0: -ty / sc, x1: (vw - tx) / sc, y1: (vh - ty) / sc };
+}
+
+// Glide: frame as many empty regions of the selected color as fit on screen at this page's zoom.
+function bestView() {
+  const c = left(selected); if (!c.length) return null;
+  const z = pageZoom(), sc = fit * z, vw = stage.clientWidth / sc, vh = stage.clientHeight / sc, m = 30;
+  const cur = viewRect(), cx0 = (cur.x0 + cur.x1) / 2, cy0 = (cur.y0 + cur.y1) / 2;
+  let best = null;
+  for (const a of c) {
+    const grp = c.filter(b => Math.abs(b.label[0] - a.label[0]) <= vw / 2 - m && Math.abs(b.label[1] - a.label[1]) <= vh / 2 - m);
+    const mx = grp.reduce((s, b) => s + b.label[0], 0) / grp.length, my = grp.reduce((s, b) => s + b.label[1], 0) / grp.length;
+    const dist = Math.hypot(mx - cx0, my - cy0);
+    if (!best || grp.length > best.n || (grp.length === best.n && dist < best.dist)) best = { n: grp.length, dist, cx: mx, cy: my, z };
+  }
+  return best;
+}
+
+function glideIfNeeded(force) {
+  if (!glideOn) return;
+  const c = left(selected); if (!c.length) return;
+  const v = viewRect(), inView = c.some(r => r.label[0] > v.x0 && r.label[0] < v.x1 && r.label[1] > v.y0 && r.label[1] < v.y1);
+  if (!force && inView && zoom >= pageZoom() - 0.01) return;
+  const b = bestView(); if (!b) return;
+  zoom = b.z; const sc = fit * zoom;
+  tx = stage.clientWidth / 2 - sc * b.cx; ty = stage.clientHeight / 2 - sc * b.cy;
+  clampView(); applyView(true);
+}
+
+function tap(r, e) {
+  if (moved) return;
+  const real = r.auto ? page.regions.find(q => q.id === r.auto) : r;   // a tap on a detail taps its parent
+  if (filled.has(real.id)) return;
+  if (real.n !== selected) {                                          // wrong color: nothing fills, number pulses
+    const t = svg.querySelector(`text[data-id="${real.id}"]`);
+    if (t) { t.classList.remove('pulse'); void t.getBBox(); t.classList.add('pulse'); }
+    return;
+  }
+  filled.add(real.id); paint(real);
+  for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details fill only with their parent
+  if (!left(selected).length) { const nxt = page.palette.find(c => left(c.n).length); if (nxt) selected = nxt.n; }
+  save(); drawPalette(); applyView(true); glideIfNeeded(false);
+  if (!remaining()) $('done').classList.add('show');
+}
+
+function save() { store.set(`ps.progress.guided.${page.id}`, { filled: [...filled], selected }); }
+
+function drawPalette() {
+  $('palette').replaceChildren(...page.palette.map(c => {
+    const b = document.createElement('div');
+    b.className = 'sw' + (c.n === selected ? ' on' : '') + (left(c.n).length ? '' : ' done');
+    b.style.background = c.hex; b.textContent = c.n; b.title = `${c.name} (${left(c.n).length} left)`;
+    b.onclick = () => { selected = c.n; save(); drawPalette(); glideIfNeeded(true); };
+    return b;
+  }));
+  const on = $('palette').querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
+// pan with a drag; zoom with the buttons (the iOS app adds pinch)
+let drag = null, moved = false;
+stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; });
+stage.addEventListener('pointermove', e => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!moved && Math.hypot(dx, dy) < 8) return; moved = true;
+  tx = drag.tx + dx; ty = drag.ty + dy; clampView(); applyView(false);
+});
+addEventListener('pointerup', () => { drag = null; setTimeout(() => moved = false, 0); });
+function zoomBy(f) {
+  const vw = stage.clientWidth, vh = stage.clientHeight, sc = fit * zoom, cx = (vw / 2 - tx) / sc, cy = (vh / 2 - ty) / sc;
+  zoom = Math.min(6, Math.max(1, zoom * f)); const s2 = fit * zoom;
+  tx = vw / 2 - s2 * cx; ty = vh / 2 - s2 * cy; clampView(); applyView(true);
+}
+$('zin').onclick = () => zoomBy(1.5); $('zout').onclick = () => zoomBy(1 / 1.5);
+$('glide').onclick = () => { glideOn = !glideOn; store.set('ps.glide', glideOn); $('glide').classList.toggle('on', glideOn); if (glideOn) glideIfNeeded(true); };
+$('glide').classList.toggle('on', glideOn);
+$('reset').onclick = () => { filled = new Set(); selected = page.palette[0].n; save(); build(); zoom = 1; layout(); glideIfNeeded(true); };
+$('again').onclick = () => $('done').classList.remove('show');
+addEventListener('resize', () => { if (page) { layout(); } });
+window.__ps = { state: () => ({ id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
+start();
+</script>
+</body>
+</html>

@@ -1,81 +1,304 @@
 import SwiftUI
 
+/// One page being played in Guided mode: fills, taps, Glide, zoom and saved progress.
+/// The web check version in viewer/slice.html follows the same rules and was tested there.
 @MainActor
 final class PageViewModel: ObservableObject {
     let page: PageData
     let paths: [String: Path]          // region paths in drawing units
+    let bounds: [String: CGRect]
     let linePath: Path?
+    let numbered: [Region]             // regions with a number (auto-fill details have none)
+    let pageZoom: CGFloat              // Glide zoom at which numbers fit (quick 1, medium 2, detailed 3, finale 4)
+    let pageW: CGFloat
+    let pageH: CGFloat
 
     @Published var selected: Int
-    @Published var filled: Set<String> = []
-    @Published var rightTaps = 0
-    @Published var wrongTaps = 0
+    @Published var filled: Set<String> = []      // numbered ids and the details that filled with them
     @Published var pulseID: String?
+    @Published var zoom: CGFloat = 1             // 1 = whole page fits the stage
+    @Published var offset: CGSize = .zero        // stage points
+    @Published var glideOn: Bool
+    @Published var complete = false
+
+    private(set) var viewSize: CGSize = .zero
+    private(set) var fit: CGFloat = 1            // stage points per drawing unit at zoom 1
+    private var panStart: CGSize?
+    private var pinchBase: CGFloat?
+    private var glideTask: Task<Void, Never>?
+
+    var scale: CGFloat { fit * zoom }
+    var numbersVisible: Bool { zoom >= pageZoom - 0.01 }
 
     init(page: PageData) {
         self.page = page
         var map: [String: Path] = [:]
-        for r in page.regions { map[r.id] = SVGPathParser.path(from: r.d) }
+        var boxes: [String: CGRect] = [:]
+        for r in page.regions {
+            let p = SVGPathParser.path(from: r.d)
+            map[r.id] = p
+            boxes[r.id] = p.boundingRect
+        }
         self.paths = map
+        self.bounds = boxes
         self.linePath = page.lines.map { SVGPathParser.path(from: $0) }
-        self.selected = page.palette.first?.n ?? 1
+        let nums = page.regions.filter { $0.auto == nil }
+        self.numbered = nums
+        self.pageZoom = max(CGFloat(page.zoom ?? 1), 1)
+        self.pageW = CGFloat(page.size[0])
+        self.pageH = CGFloat(page.size[1])
+
+        let saved = ProgressStore.load(pageID: page.id)
+        self.selected = saved.selected ?? page.palette.first?.n ?? 1   // first color pre-selected
+        self.glideOn = ProgressStore.glideOn
+        var done = Set(saved.filled)
+        for d in page.regions {
+            if let parent = d.auto, done.contains(parent) { done.insert(d.id) }
+        }
+        self.filled = done
+        self.complete = !nums.isEmpty && nums.allSatisfy { done.contains($0.id) }
     }
+
+    // MARK: colors and counts
 
     func color(for n: Int) -> Color {
         guard let c = page.palette.first(where: { $0.n == n }) else { return .gray }
         return Color(hex: c.hex)
     }
 
-    func remaining(for n: Int) -> Int {
-        page.regions.filter { $0.auto == nil && $0.n == n && !filled.contains($0.id) }.count
+    func fillColor(for r: Region) -> Color {
+        if let hex = r.hex { return Color(hex: hex) }
+        return color(for: r.n ?? 0)
     }
 
-    /// point is in drawing units. The topmost region under the point gets the tap.
-    func tap(at point: CGPoint) {
-        guard let hit = page.regions.last(where: { paths[$0.id]?.contains(point, eoFill: true) == true }) else { return }
+    func remaining(for n: Int) -> [Region] {
+        numbered.filter { $0.n == n && !filled.contains($0.id) }
+    }
+
+    var remainingCount: Int { numbered.filter { !filled.contains($0.id) }.count }
+
+    private func labelPoint(_ r: Region) -> CGPoint {
+        CGPoint(x: CGFloat(r.label?[0] ?? 0), y: CGFloat(r.label?[1] ?? 0))
+    }
+
+    // MARK: view geometry
+
+    func setViewSize(_ size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        let first = (viewSize == .zero)
+        viewSize = size
+        fit = min(size.width / pageW, size.height / pageH)
+        if first { zoom = 1 }
+        offset = clamped(offset, zoom: zoom)
+        if first { glideIfNeeded(force: true, animated: false) }
+    }
+
+    func clamped(_ o: CGSize, zoom z: CGFloat) -> CGSize {
+        let cw = pageW * fit * z
+        let ch = pageH * fit * z
+        let x = cw <= viewSize.width ? (viewSize.width - cw) / 2 : min(0, max(viewSize.width - cw, o.width))
+        let y = ch <= viewSize.height ? (viewSize.height - ch) / 2 : min(0, max(viewSize.height - ch, o.height))
+        return CGSize(width: x, height: y)
+    }
+
+    /// The visible part of the page, in drawing units.
+    func viewRect() -> CGRect {
+        let sc = scale
+        return CGRect(x: -offset.width / sc, y: -offset.height / sc,
+                      width: viewSize.width / sc, height: viewSize.height / sc)
+    }
+
+    func screenPoint(_ label: [Double]) -> CGPoint {
+        CGPoint(x: offset.width + scale * CGFloat(label[0]), y: offset.height + scale * CGFloat(label[1]))
+    }
+
+    /// Numbers on screen right now: unfilled, inside the view, and only once zoomed in far enough.
+    func visibleNumbers() -> [Region] {
+        guard numbersVisible else { return [] }
+        let v = viewRect()
+        return numbered.filter { r in
+            guard !filled.contains(r.id), r.label != nil else { return false }
+            let p = labelPoint(r)
+            return p.x > v.minX && p.x < v.maxX && p.y > v.minY && p.y < v.maxY
+        }
+    }
+
+    // MARK: Glide
+
+    /// Frames as many empty regions of the selected color as fit on screen at this page's zoom.
+    private func bestView() -> (z: CGFloat, center: CGPoint)? {
+        let c = remaining(for: selected)
+        guard !c.isEmpty else { return nil }
+        let z = pageZoom
+        let sc = fit * z
+        let vw = viewSize.width / sc
+        let vh = viewSize.height / sc
+        let margin: CGFloat = 30
+        let halfW = max(vw / 2 - margin, 0)
+        let halfH = max(vh / 2 - margin, 0)
+        let cur = viewRect()
+        let here = CGPoint(x: cur.midX, y: cur.midY)
+        let points = c.map { labelPoint($0) }
+        var best: (n: Int, dist: CGFloat, center: CGPoint)?
+        for pa in points {
+            let group = points.filter { abs($0.x - pa.x) <= halfW && abs($0.y - pa.y) <= halfH }
+            let mx = group.reduce(0) { $0 + $1.x } / CGFloat(group.count)
+            let my = group.reduce(0) { $0 + $1.y } / CGFloat(group.count)
+            let d = hypot(mx - here.x, my - here.y)
+            if let b = best {
+                if group.count > b.n || (group.count == b.n && d < b.dist) {
+                    best = (group.count, d, CGPoint(x: mx, y: my))
+                }
+            } else {
+                best = (group.count, d, CGPoint(x: mx, y: my))
+            }
+        }
+        guard let b = best else { return nil }
+        return (z, b.center)
+    }
+
+    func glideIfNeeded(force: Bool = false, animated: Bool = true) {
+        guard glideOn else { return }
+        let c = remaining(for: selected)
+        guard !c.isEmpty else { return }
+        let v = viewRect()
+        let inView = c.contains { r in
+            let p = labelPoint(r)
+            return p.x > v.minX && p.x < v.maxX && p.y > v.minY && p.y < v.maxY
+        }
+        if !force && inView && zoom >= pageZoom - 0.01 { return }
+        guard let b = bestView() else { return }
+        let sc = fit * b.z
+        let target = clamped(CGSize(width: viewSize.width / 2 - sc * b.center.x,
+                                    height: viewSize.height / 2 - sc * b.center.y), zoom: b.z)
+        move(toZoom: b.z, offset: target, animated: animated)
+    }
+
+    /// Eases the view to a new zoom and offset. (Canvas drawing cannot use withAnimation, so we step it.)
+    private func move(toZoom z: CGFloat, offset o: CGSize, animated: Bool) {
+        glideTask?.cancel()
+        guard animated else { zoom = z; offset = o; return }
+        let z0 = zoom
+        let o0 = offset
+        glideTask = Task { [self] in
+            let steps = 33
+            for i in 1...steps {
+                if Task.isCancelled { return }
+                let t = CGFloat(i) / CGFloat(steps)
+                let e = t * t * (3 - 2 * t)
+                zoom = z0 + (z - z0) * e
+                offset = CGSize(width: o0.width + (o.width - o0.width) * e,
+                                height: o0.height + (o.height - o0.height) * e)
+                try? await Task.sleep(nanoseconds: 17_000_000)
+            }
+            zoom = z
+            offset = o
+        }
+    }
+
+    // MARK: taps
+
+    func select(_ n: Int) {
+        selected = n
+        save()
+        glideIfNeeded(force: true)
+    }
+
+    /// point is in stage points. The topmost region under the point gets the tap.
+    func tap(atScreen p: CGPoint) {
+        guard !complete else { return }
+        let sc = scale
+        let point = CGPoint(x: (p.x - offset.width) / sc, y: (p.y - offset.height) / sc)
+        guard let hit = page.regions.last(where: { r in
+            guard let b = bounds[r.id], b.contains(point), let path = paths[r.id] else { return false }
+            return path.contains(point, eoFill: true)
+        }) else { return }
         // A tap on an auto-fill detail counts as a tap on its parent region.
         let region = hit.auto.flatMap { pid in page.regions.first(where: { $0.id == pid }) } ?? hit
-        if filled.contains(region.id) { return }
-        if region.n == selected {
-            filled.insert(region.id)
-            for detail in page.regions where detail.auto == region.id { filled.insert(detail.id) }
-            rightTaps += 1
+        guard !filled.contains(region.id), let n = region.n else { return }
+        if n == selected {
+            fill(region)
         } else {
-            wrongTaps += 1                    // nothing fills; the number pulses once
-            pulseID = region.id
-            Task {
+            pulseID = region.id                     // nothing fills; the number pulses once
+            Task { [self] in
                 try? await Task.sleep(nanoseconds: 450_000_000)
                 if pulseID == region.id { pulseID = nil }
             }
         }
     }
 
-    /// Regions whose shorter side is under `points` on screen at this scale.
-    /// Uses the real bounding box, so curved regions are measured too.
-    func smallRegions(scale: CGFloat, points: CGFloat = 44) -> [(id: String, size: CGFloat)] {
-        page.regions.filter { $0.auto == nil }.compactMap { (r: Region) -> (id: String, size: CGFloat)? in
-            guard let box = paths[r.id]?.boundingRect else { return nil }
-            let m = min(box.width, box.height) * scale
-            if m < points { return (id: r.id, size: m) }
-            return nil
+    private func fill(_ region: Region) {
+        filled.insert(region.id)
+        for d in page.regions where d.auto == region.id { filled.insert(d.id) }   // details fill only with their parent
+        if remaining(for: selected).isEmpty,
+           let next = page.palette.first(where: { !remaining(for: $0.n).isEmpty }) {
+            selected = next.n
+        }
+        save()
+        if remainingCount == 0 {
+            complete = true
+        } else {
+            glideIfNeeded()
         }
     }
 
-    var numberedCount: Int { page.regions.filter { $0.auto == nil }.count }
-    var detailCount: Int { page.regions.count - numberedCount }
-    var numberedFilled: Int { page.regions.filter { $0.auto == nil && filled.contains($0.id) }.count }
+    // MARK: pan and zoom
 
-    func fillColor(for r: Region) -> Color {
-        if let hex = r.hex { return Color(hex: hex) }
-        return color(for: r.n ?? 0)
+    func panChanged(_ t: CGSize) {
+        glideTask?.cancel()
+        if panStart == nil { panStart = offset }
+        let start = panStart ?? offset
+        offset = clamped(CGSize(width: start.width + t.width, height: start.height + t.height), zoom: zoom)
+    }
+
+    func panEnded() { panStart = nil }
+
+    private func zoomed(to newZoom: CGFloat) -> CGSize {
+        let sc0 = fit * zoom
+        let center = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
+        let cx = (center.x - offset.width) / sc0
+        let cy = (center.y - offset.height) / sc0
+        let sc1 = fit * newZoom
+        return clamped(CGSize(width: center.x - sc1 * cx, height: center.y - sc1 * cy), zoom: newZoom)
+    }
+
+    func pinchChanged(_ s: CGFloat) {
+        glideTask?.cancel()
+        if pinchBase == nil { pinchBase = zoom }
+        let newZoom = min(6, max(1, (pinchBase ?? zoom) * s))
+        offset = zoomed(to: newZoom)
+        zoom = newZoom
+    }
+
+    func pinchEnded() { pinchBase = nil }
+
+    func zoomBy(_ f: CGFloat) {
+        let newZoom = min(6, max(1, zoom * f))
+        move(toZoom: newZoom, offset: zoomed(to: newZoom), animated: true)
+    }
+
+    // MARK: settings and saving
+
+    func toggleGlide() {
+        glideOn.toggle()
+        ProgressStore.glideOn = glideOn
+        if glideOn { glideIfNeeded(force: true) }
+    }
+
+    private func save() {
+        let ids = numbered.filter { filled.contains($0.id) }.map { $0.id }
+        ProgressStore.save(PageProgress(filled: ids, selected: selected), pageID: page.id)
     }
 
     func reset() {
         filled = []
-        rightTaps = 0
-        wrongTaps = 0
+        complete = false
         pulseID = nil
         selected = page.palette.first?.n ?? 1
+        save()
+        zoom = 1
+        offset = clamped(.zero, zoom: 1)
+        glideIfNeeded(force: true, animated: false)
     }
 }
 
