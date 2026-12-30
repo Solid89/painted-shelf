@@ -111,19 +111,45 @@ def main():
         return {int(l): int(c) for l, c in zip(labs, cnt) if l != i}
 
     parent = {}                                     # detail id -> parent id
+    forced = set()                                  # too small, but only touch details: stays numbered
     live = set(int(i) for i in np.unique(L))
     while True:
-        cand = [i for i in live if i not in parent and too_small(i)]
+        cand = [i for i in live if i not in parent and i not in forced and too_small(i)]
         if not cand: break
         v = min(cand, key=lambda i: get_stats(i)[2])
-        nb = borders(v)
-        if not nb:
-            parent[v] = None; continue
-        solid = {l: c for l, c in nb.items() if l not in parent}
-        best = max(solid or nb, key=(solid or nb).get)
-        if best in parent and best not in solid:    # only detail neighbours: use their parent
-            best = parent[best] or best
-        if rpal[v] == rpal[best] and best not in parent:
+        solid = {l: c for l, c in borders(v).items() if l not in parent}
+        if not solid:
+            # v only touches its own details (e.g. a flower centre ringed by its petals):
+            # treat the whole cluster as one and hang it on the best solid region outside it
+            cluster = {v}
+            grew = True
+            while grew:
+                grew = False
+                for k2, p2 in parent.items():
+                    if p2 in cluster and k2 not in cluster: cluster.add(k2); grew = True
+            m = np.isin(L, list(cluster))
+            ys, xs = np.nonzero(m)
+            y0, y1, x0, x1 = max(ys.min() - 2, 0), min(ys.max() + 3, H), max(xs.min() - 2, 0), min(xs.max() + 3, W)
+            sub = L[y0:y1, x0:x1]; mm = m[y0:y1, x0:x1]
+            ring = cv2.dilate(mm.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~mm
+            labs, cnt = np.unique(sub[ring], return_counts=True)
+            out = {int(l): int(c) for l, c in zip(labs, cnt) if int(l) not in cluster and int(l) not in parent}
+            if not out:                                 # ringed by other regions' details: use their parents
+                def top(i):
+                    k = 0
+                    while i in parent and parent[i] is not None and k < 50: i = parent[i]; k += 1
+                    return i
+                for l, c in zip(labs, cnt):
+                    r_ = top(int(l))
+                    if int(l) not in cluster and r_ not in cluster and r_ not in parent:
+                        out[r_] = out.get(r_, 0) + int(c)
+            if out:
+                parent[v] = max(out, key=out.get)
+            else:
+                forced.add(v)                       # truly isolated: stays numbered
+            continue
+        best = max(solid, key=solid.get)
+        if rpal[v] == rpal[best]:
             L[L == v] = best; live.discard(v); stats.pop(best, None); stats.pop(v, None)
             for k2, p2 in list(parent.items()):
                 if p2 == v: parent[k2] = best
@@ -137,9 +163,6 @@ def main():
         return i
     numbered = [i for i in live if i not in parent]
     details = [i for i in live if i in parent]
-    for i in list(details):
-        if root(i) in parent:                       # orphan detail (no numbered neighbour)
-            numbered.append(i); details.remove(i); parent.pop(i)
 
     used = sorted({rpal[i] for i in numbered})
     num = {c: k + 1 for k, c in enumerate(used)}
@@ -168,7 +191,7 @@ def main():
             if p: parts.append(p); area += cv2.contourArea(cnt)
         return "".join(parts), area, mask
 
-    nums, dets = [], []
+    nums, dets, dropped = [], [], []
     for i in numbered:
         d_, area, mask = outline(i)
         if not d_: continue
@@ -182,7 +205,8 @@ def main():
     for i in details:
         d_, area, mask = outline(i)
         pr = ident.get(root(i))
-        if not d_ or pr is None: continue
+        if not d_ or pr is None:
+            dropped.append((int(area), root(i), i in parent)); continue
         rgb = im[(L == i) & ~ink].mean(0).round().astype(int) if ((L == i) & ~ink).any() else (0, 0, 0)
         dets.append({"_a": area, "d": d_, "hex": "#%02x%02x%02x" % tuple(rgb), "auto": pr})
     dets.sort(key=lambda r: -r["_a"])
@@ -209,8 +233,9 @@ def main():
         ys, xs = np.nonzero(L == r["_i"])
         sm.append(min(np.ptp(ys) + 1, np.ptp(xs) + 1) * scale)
     below = sum(1 for s in sm if s < 44)
+    if dropped: print("dropped details (area, root, ...):", sorted(dropped, reverse=True)[:5], "total", len(dropped))
     print(f"{a.id}: {initial} areas found -> {len(nums)} numbered regions + {len(dets)} auto-fill details, "
-          f"{len(palette)} colors; numbered below 44 pt at {a.ref_width_pt:.0f} pt wide: {below}; "
+          f"{len(palette)} colors ({len(forced & set(numbered))} kept numbered only because they touch no solid neighbour); numbered below 44 pt at {a.ref_width_pt:.0f} pt wide: {below}; "
           f"smallest numbered side {min(sm):.0f} pt; file {len(json.dumps(page))//1024} KB; "
           f"{time.time()-t0:.1f}s to trace")
 
