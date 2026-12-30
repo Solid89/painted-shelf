@@ -34,7 +34,8 @@ struct PageData: Codable {
     let id: String
     let title: String
     let world: String
-    let tier: String      // quick, medium, detailed
+    let tier: String      // quick, medium, detailed, finale
+    let zoom: Double?     // Glide zoom at which numbers fit (quick 1, medium 2, detailed 3, finale 4)
     let kind: String      // normal, mystery, twist
     let size: [Double]    // [width, height] of the drawing space
     let palette: [PaletteColor]

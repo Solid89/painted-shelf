@@ -8,7 +8,8 @@ The page is drawn as SVG, so it stays small and sharp at any zoom.
 | Field | Meaning |
 |---|---|
 | `format` | Always `0` until the test is done. |
-| `id`, `title`, `world`, `tier` | `tier` is `quick`, `medium` or `detailed` (finale counts as detailed). |
+| `id`, `title`, `world`, `tier` | `tier` is `quick`, `medium`, `detailed` or `finale`. |
+| `zoom` | Glide zoom at which every number fits and every tap is 44 pt: quick 1, medium 2, detailed 3, finale 4 (Kelly's region ladder, Dec 30). Numbers show once the view is at least this zoomed in. |
 | `kind` | `normal`, `mystery` or `twist`. |
 | `size` | `[width, height]` of the drawing space, e.g. `[1000, 1000]`. |
 | `palette` | The page's colors. Each is `{ "n": 1, "hex": "#d9a066", "name": "Honey", "symbol": "circle" }`. `symbol` is the colorblind-safe mark. |
@@ -39,12 +40,15 @@ group of regions. The animation itself lives in the game, not the page file.
 
 ## Rules for a valid page
 1. Every numbered region is closed and has a label point inside it. A number only exists where
-   it fits: shorter box side at least 44 pt and an inscribed circle of at least 30 pt on a 390 pt wide page.
+   it fits: shorter box side at least 44 pt and an inscribed circle of at least 30 pt, on a 390 pt wide
+   screen at the page's `zoom`. A detail never covers a number: each label point is chosen inside the
+   part of its region that is actually visible (details draw on top).
 2. Every `n` exists in the palette.
 3. Regions are drawn in list order and a tap goes to the topmost one, so a window
    can sit on a wall without cutting a hole in it. Nothing may be left unfilled between regions.
-4. Quick: up to about 50 numbered regions (Kelly, Dec 29), 5-7 colors. Medium: 50-90, 8-12. Detailed/finale: 100-160, 12-16.
-5. No numbered region below 44 pt at default zoom (Kelly: 26 of 45 was not acceptable). Anything
+4. Region ladder (Kelly, Dec 30): quick about 15 numbered regions at normal zoom, medium about 40 at 2x,
+   detailed about 75 at 3x, finale about 100 at 4x. Taps stay 44 pt at that zoom.
+5. No numbered region below 44 pt at the page's `zoom` (Kelly: 26 of 45 was not acceptable). Anything
    smaller is merged into a same-color neighbor or becomes an auto-fill detail.
 
 ## What the viewer reports (for the format test)
@@ -55,6 +59,8 @@ fall below 44 pt at the current zoom, and the smallest. Per session: how many co
 `tools/trace.py` turns a Gemini picture into a page file: dark outlines become `lines`, the rest is
 sorted into palette colors, small areas are merged into their neighbors down to the region target, and
 each region is written as an outer polygon, largest first. Hand cleanup comes after.
+Useful flags: `--tier` (sets the zoom), `--zoom`, `--keep X,Y` (this region keeps its own number, e.g.
+the Window Cat moon).
 
 ## Not decided yet
 - Where the seasonal palettes and story palettes are stored.

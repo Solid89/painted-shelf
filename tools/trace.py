@@ -52,13 +52,19 @@ def main():
     ap.add_argument("--colors", type=int, default=7)
     ap.add_argument("--min-side-pt", type=float, default=44)
     ap.add_argument("--min-circle-pt", type=float, default=30)
-    ap.add_argument("--ref-width-pt", type=float, default=390)
+    ap.add_argument("--zoom", type=float, default=None,
+                    help="Glide zoom at which numbers must fit; default by tier: quick 1, medium 2, detailed 3, finale 4")
+    ap.add_argument("--keep", action="append", default=[], metavar="X,Y",
+                    help="drawing-space point inside a region that must keep its own number (e.g. the moon)")
+    ap.add_argument("--ref-width-pt", type=float, default=None, help="override: page width in pt (390 x zoom)")
     ap.add_argument("--ink", type=int, default=55)
     a = ap.parse_args()
     t0 = time.time()
 
     im = np.asarray(Image.open(a.src).convert("RGB"))
     H, W = im.shape[:2]
+    zoom = a.zoom or {"quick": 1, "medium": 2, "detailed": 3, "finale": 4}.get(a.tier, 1)
+    if a.ref_width_pt is None: a.ref_width_pt = 390 * zoom
     scale = a.ref_width_pt / W                      # points per drawing unit
     min_side = a.min_side_pt / scale
     min_circle = a.min_circle_pt / scale
@@ -112,6 +118,9 @@ def main():
 
     parent = {}                                     # detail id -> parent id
     forced = set()                                  # too small, but only touch details: stays numbered
+    for pt in a.keep:                               # --keep X,Y: this region always keeps its own number
+        kx, ky = (int(float(v)) for v in pt.split(","))
+        forced.add(int(L[ky, kx]))
     live = set(int(i) for i in np.unique(L))
     while True:
         cand = [i for i in live if i not in parent and i not in forced and too_small(i)]
@@ -184,33 +193,50 @@ def main():
         mask = (L == i).astype(np.uint8)
         grown = cv2.dilate(mask, np.ones((3, 3), np.uint8), iterations=1)
         cnts, _ = cv2.findContours(grown, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        parts, area = [], 0.0
+        parts, area, polys = [], 0.0, []
         for cnt in cnts:
             if cv2.contourArea(cnt) < 30: continue
             p = poly_path(cnt, 1.2)
-            if p: parts.append(p); area += cv2.contourArea(cnt)
-        return "".join(parts), area, mask
+            if p:
+                parts.append(p); area += cv2.contourArea(cnt)
+                polys.append(cv2.approxPolyDP(cnt, 1.2, True).reshape(-1, 2).astype(np.int32))
+        return "".join(parts), area, mask, polys
 
     nums, dets, dropped = [], [], []
     for i in numbered:
-        d_, area, mask = outline(i)
+        d_, area, mask, polys = outline(i)
         if not d_: continue
         dist = cv2.distanceTransform(np.pad(mask, 1), cv2.DIST_L2, 5)
         y, x = np.unravel_index(dist.argmax(), dist.shape)
-        nums.append({"_i": i, "_a": area, "n": num[rpal[i]], "d": d_, "label": [int(x) - 1, int(y) - 1]})
+        nums.append({"_i": i, "_a": area, "_p": polys, "n": num[rpal[i]], "d": d_,
+                     "label": [int(x) - 1, int(y) - 1]})
     nums.sort(key=lambda r: -r["_a"])
     ident = {}
     for k, r in enumerate(nums, 1):
         r["id"] = f"r{k:02d}"; ident[r["_i"]] = r["id"]
     for i in details:
-        d_, area, mask = outline(i)
+        d_, area, mask, polys = outline(i)
         pr = ident.get(root(i))
         if not d_ or pr is None:
             dropped.append((int(area), root(i), i in parent)); continue
         rgb = im[(L == i) & ~ink].mean(0).round().astype(int) if ((L == i) & ~ink).any() else (0, 0, 0)
-        dets.append({"_a": area, "d": d_, "hex": "#%02x%02x%02x" % tuple(rgb), "auto": pr})
+        dets.append({"_a": area, "_p": polys, "d": d_, "hex": "#%02x%02x%02x" % tuple(rgb), "auto": pr})
     dets.sort(key=lambda r: -r["_a"])
     for k, r in enumerate(dets, 1): r["id"] = f"d{k:02d}"
+    # A detail must never cover a number: draw everything in final order, then put each
+    # number at the roomiest point of the part of its region that is actually visible.
+    owner = np.zeros((H, W), np.int32)
+    ordered = nums + dets
+    for k, r in enumerate(ordered, 1): cv2.fillPoly(owner, r["_p"], k)
+    covered_before, clearance = 0, []
+    for k, r in enumerate(nums, 1):
+        ox, oy = r["label"]
+        if owner[oy, ox] != k: covered_before += 1
+        vis = (owner == k).astype(np.uint8)
+        if vis.any():
+            dist = cv2.distanceTransform(np.pad(vis, 1), cv2.DIST_L2, 5)
+            y, x = np.unravel_index(dist.argmax(), dist.shape)
+            r["label"] = [int(x) - 1, int(y) - 1]; clearance.append(float(dist.max()) * scale)
     regions = []
     for r in nums:
         regions.append({"id": r["id"], "n": r["n"], "d": r["d"], "label": r["label"]})
@@ -221,7 +247,7 @@ def main():
     lines = "".join(p for p in (poly_path(c, 0.8) for c in cnts
                                 if cv2.contourArea(c) >= 6 or len(c) > 12) if p)
 
-    page = {"format": 0, "id": a.id, "title": a.title, "world": a.world, "tier": a.tier,
+    page = {"format": 0, "id": a.id, "title": a.title, "world": a.world, "tier": a.tier, "zoom": zoom,
             "kind": a.kind, "size": [W, H], "palette": palette, "regions": regions,
             "lines": lines, "wake": {"layers": []}}
     with open(a.out, "w") as f:
@@ -233,10 +259,13 @@ def main():
         ys, xs = np.nonzero(L == r["_i"])
         sm.append(min(np.ptp(ys) + 1, np.ptp(xs) + 1) * scale)
     below = sum(1 for s in sm if s < 44)
+    kept = [int(L[int(pt.split(",")[1]), int(pt.split(",")[0])]) for pt in a.keep]
+    keep_ok = all(k in numbered for k in kept)
     if dropped: print("dropped details (area, root, ...):", sorted(dropped, reverse=True)[:5], "total", len(dropped))
     print(f"{a.id}: {initial} areas found -> {len(nums)} numbered regions + {len(dets)} auto-fill details, "
-          f"{len(palette)} colors ({len(forced & set(numbered))} kept numbered only because they touch no solid neighbour); numbered below 44 pt at {a.ref_width_pt:.0f} pt wide: {below}; "
-          f"smallest numbered side {min(sm):.0f} pt; file {len(json.dumps(page))//1024} KB; "
+          f"{len(palette)} colors ({len(forced & set(numbered))} kept numbered by --keep or because they touch no solid neighbour); numbered below 44 pt at {a.ref_width_pt:.0f} pt wide: {below}; "
+          f"smallest numbered side {min(sm):.0f} pt; zoom {zoom:g}x; numbers under a detail before fix {covered_before}, "
+          f"tightest number clearance {min(clearance):.0f} pt radius; kept-numbered points ok: {keep_ok}; file {len(json.dumps(page))//1024} KB; "
           f"{time.time()-t0:.1f}s to trace")
 
 
