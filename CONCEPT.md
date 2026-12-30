@@ -443,3 +443,28 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
   player-friendly over fiddly. Tiny details get no number of their own.
 - **Order:** redo Window Cat with these rules first, prove the settings,
   then trace Cottage at Sunset.
+
+## Basic rules games like ours live by (researched Dec 30, 2026)
+1. No wrong answers, no fail state — rhythm and calm, not challenge.
+2. Progress visible in the art itself; unfinished sections pull players back.
+3. Tiny regions kill the calm — no hunting microscopic leftovers.
+4. Range of session lengths: quick pages for breaks, dense for sit-downs.
+5. Daily reason to return, missed days never punish.
+6. Variety keeps the loop fresh: themes, mystery reveals, seasonal events.
+7. Ads interrupt the calm being sold — none, ever.
+8. 44pt minimum tap targets (Apple/Google guidance).
+9. Core fun in the first 60 seconds; no account wall or tutorial marathon.
+10. Save constantly; closing never loses progress; resume in place.
+11. Palette and main actions in the thumb zone, one-handed.
+12. Never rely on color alone — numbers/symbols pair with color.
+13. Cozy = safety, abundance, softness: no timers, energy, or pay-to-skip;
+    cosmetics fit, pressure monetization breaks the feeling.
+14. Progression visible in the player's space (spine color, ornaments),
+    not a checklist.
+
+## Rulings — Dec 30, 2026
+- **First launch (Kelly):** straight into Window Cat, palette ready,
+  first color pre-selected; the shelf reveals itself after the first
+  wake-up, as the reward.
+- **Palette layout (Kelly):** along the bottom of the page screen
+  (thumb zone, one-handed; page keeps full width).
