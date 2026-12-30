@@ -474,3 +474,5 @@ Old three-mode/Puzzle/stars/crayon/credits text cleaned up Dec 29, 2026.
 - **Auto-fill timing (Kelly, Dec 30):** details fill only when their
   parent area is correctly filled — never on a different-color tap.
 - Cottage at Sunset trace cleared under the same rules; report counts.
+- **Glide default (Kelly, Dec 30):** on by default for new players;
+  toggleable off in settings.
