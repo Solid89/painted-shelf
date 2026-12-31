@@ -54,6 +54,11 @@
   .tile b { display: block; } .tile small { color: #c9bca6; }
   .tile.done { background: #36482f; border-color: #6fa35a; }
   .tile.locked, .tile.soon { opacity: .5; }
+  #hint { position: absolute; left: 10px; right: 10px; bottom: 10px; display: none; align-items: center; gap: 10px; background: #2c2834f2; border: 1px solid #7a6cff; border-radius: 12px; padding: 10px 12px; z-index: 4; }
+  #hint.show { display: flex; } #hint span { flex: 1; } #hint button { flex: 0 0 auto; }
+  .num.hint { fill: #b3124f; font-weight: 800; }
+  .num.hint:not(.still) { animation: hintpulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes hintpulse { 50% { transform: scale(1.5); } }
   #modes { position: fixed; inset: 0; display: none; place-items: center; background: #000b; z-index: 5; }
   #modes.show { display: grid; }
   #modes > div { background: #2c2834; border-radius: 14px; padding: 18px; display: grid; gap: 10px; min-width: 240px; text-align: center; }
@@ -101,7 +106,8 @@
   <button id="reset" title="Start this page again">↺</button>
 </header>
 <div id="stage"><div id="world"></div><div id="info"></div>
-    <div id="signed"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="frame" pathLength="1" x="1.5" y="1.5" width="97" height="97" rx="2"/></svg><div class="ribbon"></div>
+    <div id="hint" role="status"><span id="hinttext"></span><button id="hintok">Got it</button></div>
+  <div id="signed"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="frame" pathLength="1" x="1.5" y="1.5" width="97" height="97" rx="2"/></svg><div class="ribbon"></div>
     <div class="plate"><b id="plate-title"></b><small id="plate-date"></small><br><button id="signed-ok">Back to the book</button></div></div>
   <div id="done"><div><h2>Page complete</h2><button id="again">Back to the shelf</button></div></div>
 </div>
@@ -206,6 +212,9 @@ function showSettings() {
     b.onclick = () => { const v = !store.get(o.key, o.def); store.set(o.key, v); if (o.apply) o.apply(v); showSettings(); };
     r.appendChild(b); rows.appendChild(r);
   }
+  const rp = document.createElement('div'); rp.className = 'setrow'; rp.dataset.key = 'replay';
+  rp.innerHTML = '<div class="txt"><b>Replay tutorial</b><small>Show the first-time hints again.</small></div>';
+  const rb = document.createElement('button'); rb.textContent = 'Replay'; rb.onclick = () => { TUT.forEach(k => store.set(`ps.tut.${k}`, false)); rb.textContent = 'Done'; }; rp.appendChild(rb); rows.appendChild(rp);
   for (const [label, href] of [['Privacy Policy', '../site/privacy.html'], ['Support', '../site/support.html']]) {
     const r = document.createElement('div'); r.className = 'setrow';
     r.innerHTML = `<div class="txt"><a href="${href}" target="_blank" rel="noopener" style="display:block;min-height:44px;line-height:44px;color:inherit"><b>${label}</b></a></div>`;
@@ -243,7 +252,7 @@ async function openPage(id, m = 'guided') {
   zoom = 0; $('done').classList.remove('show'); $('signed').classList.remove('show');
   $('ptitle').textContent = page.title; $('back').style.display = anyFinished() ? '' : 'none';
   build();
-  requestAnimationFrame(() => { layout(); glideIfNeeded(true); });
+  requestAnimationFrame(() => { layout(); glideIfNeeded(true); tutorialOnOpen(); });
 }
 
 function build() {
@@ -348,14 +357,45 @@ function tap(r, e) {
   if (real.n !== selected) {                                          // wrong color: nothing fills, number pulses
     const t = svg.querySelector(`text[data-id="${real.id}"]`);
     if (t) { t.classList.remove('pulse'); void t.getBBox(); t.classList.add('pulse'); }
-    return;
+    tutorialOnWrong(); return;
   }
   filled.add(real.id); paint(real);
   for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details fill only with their parent
   if (!left(selected).length) { const nxt = page.palette.find(c => left(c.n).length); if (nxt) selected = nxt.n; }
-  save(); drawPalette(); applyView(true); glideIfNeeded(false);
-  if (!remaining()) { store.set(`ps.finished.guided.${page.id}`, true); $('done').classList.add('show'); wakeUp(); }
+  save(); drawPalette(); applyView(true); glideIfNeeded(false); tutorialOnFill();
+  if (!remaining()) { hideHint(); store.set(`ps.finished.guided.${page.id}`, true); $('done').classList.add('show'); wakeUp(); }
 }
+
+// Tutorial: a few short hints, each shown once, each dismissable. Replay from Settings.
+const TUT = ['start', 'fill', 'wrong', 'cozy'], tutSeen = k => store.get(`ps.tut.${k}`, false);
+let hintKey = null, hintTimer = null;
+function showHint(key, text, highlight) {
+  if (tutSeen(key)) return;
+  hintKey = key; $('hinttext').textContent = text; $('hint').classList.add('show');
+  clearTimeout(hintTimer); hintTimer = setTimeout(hideHint, 9000);
+  if (highlight) markNumbers();
+}
+function hideHint() {
+  if (hintKey) store.set(`ps.tut.${hintKey}`, true);
+  hintKey = null; $('hint').classList.remove('show'); clearTimeout(hintTimer);
+  svg && svg.querySelectorAll('.num.hint').forEach(t => t.classList.remove('hint', 'still'));
+}
+function markNumbers() {                                   // the numbers to tap next, drawn bold (and gently pulsing unless motion is reduced)
+  svg.querySelectorAll('.num.hint').forEach(t => t.classList.remove('hint', 'still'));
+  for (const r of left(selected).slice(0, 6)) { const t = svg.querySelector(`text[data-id="${r.id}"]`); if (t) { t.classList.add('hint'); if (reducedMotion()) t.classList.add('still'); } }
+}
+$('hintok').onclick = hideHint;
+function tutorialOnOpen() {
+  hideHint();
+  if (mode === 'cozy') return showHint('cozy', 'Pick any color at the bottom and tap anywhere. There is no wrong way. Color every space to sign your page.');
+  const c = page.palette.find(c => c.n === selected);
+  if (!tutSeen('start')) showHint('start', `Tap a space with the number ${selected}. Your first color (${c ? c.name : selected}) is already picked.`, true);
+}
+function tutorialOnFill() {
+  if (hintKey === 'start') hideHint();
+  if (!tutSeen('fill')) showHint('fill', glideOn ? 'Nice. The page glides to the next space. When a color is done, the next one picks itself.' : 'Nice. Pick the next color at the bottom, then tap its numbers.');
+}
+function tutorialOnWrong() { if (hintKey === 'start') hideHint(); showHint('wrong', 'That space needs a different color. Look at its number and pick that color at the bottom.'); }
 
 // Wake-up (Guided finish). Pages name their moving parts in wake.layers; a page with none gets sparkles and a light sweep.
 const reducedMotion = () => store.get('ps.reduceMotion', false) || matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -57,6 +57,15 @@ enum ProgressStore {
         return now
     }
 
+    // Tutorial hints: each is shown once. Settings can replay them.
+    static let tutorialKeys = ["start", "fill", "wrong", "cozy"]
+
+    static func tutorialSeen(_ key: String) -> Bool { defaults.bool(forKey: "ps.tut.\(key)") }
+
+    static func setTutorialSeen(_ key: String, _ seen: Bool) { defaults.set(seen, forKey: "ps.tut.\(key)") }
+
+    static func replayTutorial() { tutorialKeys.forEach { setTutorialSeen($0, false) } }
+
     // Settings. Music and sound are saved now and used when there is audio.
     static var musicOn: Bool {
         get { (defaults.object(forKey: "ps.music") as? Bool) ?? true }

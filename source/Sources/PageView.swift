@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The page screen: top bar, the page, and the palette along the bottom (thumb zone).
 /// Numbers stay a fixed size on screen at every zoom and appear once Glide has zoomed far enough.
@@ -61,6 +64,7 @@ struct PageView: View {
                     Canvas { context, _ in drawPage(context, time: timeline.date.timeIntervalSinceReferenceDate) }
                 }
                 ForEach(vm.visibleNumbers()) { r in numberLabel(r) }
+                if let h = vm.hint, !vm.complete { hintCard(h) }
                 if vm.complete { completeOverlay }
                 if vm.showSigned { SignedShelvedView(title: vm.page.title, date: vm.signedDate ?? Date(), onDone: onFinish) }
             }
@@ -162,10 +166,30 @@ struct PageView: View {
         Text("\(r.n ?? 0)")
             .font(.system(size: numberSize, weight: .bold))
             .foregroundColor(Color(white: 0.16))
-            .scaleEffect(vm.pulseID == r.id ? 1.6 : 1)
+            .fontWeight(vm.hintHighlight.contains(r.id) ? .heavy : .bold)
+            .foregroundColor(vm.hintHighlight.contains(r.id) ? Color(red: 0.70, green: 0.07, blue: 0.31) : Color(white: 0.16))
+            .scaleEffect(vm.pulseID == r.id || (vm.hintHighlight.contains(r.id) && !UIAccessibility.isReduceMotionEnabled && !ProgressStore.reduceMotion) ? 1.6 : 1)
             .animation(.easeOut(duration: 0.2), value: vm.pulseID)
             .position(vm.screenPoint(r.label ?? [0, 0]))
             .allowsHitTesting(false)
+    }
+
+    private func hintCard(_ h: Hint) -> some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 10) {
+                Text(h.text).font(.subheadline).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading)
+                Button { vm.dismissHint() } label: {
+                    Text("Got it").padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(Color(white: 0.2)).cornerRadius(8)
+                }
+            }
+            .padding(12)
+            .background(Color(red: 0.17, green: 0.16, blue: 0.20).opacity(0.95))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(red: 0.48, green: 0.42, blue: 1), lineWidth: 1))
+            .cornerRadius(12)
+            .padding(10)
+        }
     }
 
     /// Sits at the bottom so the wake-up stays visible above it.

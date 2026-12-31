@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var sound = ProgressStore.soundOn
     @State private var reminders = ProgressStore.remindersOn
     @State private var remindersDenied = false
+    @State private var replayed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -39,6 +40,14 @@ struct SettingsView: View {
                             remindersDenied = newValue && !granted
                         }
                     }))
+                Button { ProgressStore.replayTutorial(); replayed = true } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Replay tutorial").bold()
+                        Text(replayed ? "Done. The hints will show again." : "Show the first-time hints again.").font(.footnote).opacity(0.7)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+                .listRowBackground(Color.clear)
                 Link(destination: AppLinks.privacy) { Text("Privacy Policy").bold().frame(minHeight: 44) }
                     .listRowBackground(Color.clear)
                 Link(destination: AppLinks.support) { Text("Support").bold().frame(minHeight: 44) }

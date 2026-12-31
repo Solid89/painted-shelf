@@ -5,6 +5,11 @@ import UIKit
 
 /// One page being played in Guided mode: fills, taps, Glide, zoom and saved progress.
 /// The web check version in viewer/slice.html follows the same rules and was tested there.
+struct Hint: Equatable {
+    let key: String
+    let text: String
+}
+
 @MainActor
 final class PageViewModel: ObservableObject {
     let page: PageData
@@ -28,6 +33,8 @@ final class PageViewModel: ObservableObject {
     @Published var selectedHex: String = "#ffffff"
     @Published var signedDate: Date?             // Cozy: set when Signed & Shelved plays
     @Published var showSigned = false
+    @Published var hint: Hint?                   // the tutorial hint on screen, if any
+    @Published var hintHighlight: Set<String> = []   // numbers drawn bold while a hint points at them
     @Published var waking = false                // Guided finish: the wake-up is playing
     private(set) var wakeStart = Date()
     let wakeEffects: [String: (animation: String, delay: Double, pivot: CGPoint?)]
@@ -87,6 +94,46 @@ final class PageViewModel: ObservableObject {
         if mode == .cozy { self.colors = saved.colors ?? [:] }
         self.signedDate = ProgressStore.signedDate(pageID: page.id)
         self.complete = mode == .guided && !nums.isEmpty && nums.allSatisfy { done.contains($0.id) }
+        if !complete { tutorialOnOpen() }
+    }
+
+    // MARK: tutorial (a few short hints, each shown once, each dismissable; Settings can replay them)
+
+    func showHint(_ key: String, _ text: String, highlight: Bool = false) {
+        guard !ProgressStore.tutorialSeen(key) else { return }
+        hint = Hint(key: key, text: text)
+        hintHighlight = highlight ? Set(remaining(for: selected).prefix(6).map { $0.id }) : []
+        let shown = hint
+        Task { [self] in
+            try? await Task.sleep(nanoseconds: 9_000_000_000)
+            if hint == shown { dismissHint() }
+        }
+    }
+
+    func dismissHint() {
+        if let h = hint { ProgressStore.setTutorialSeen(h.key, true) }
+        hint = nil
+        hintHighlight = []
+    }
+
+    private func tutorialOnOpen() {
+        if mode == .cozy {
+            showHint("cozy", "Pick any color at the bottom and tap anywhere. There is no wrong way. Color every space to sign your page.")
+        } else if let c = page.palette.first(where: { $0.n == selected }) {
+            showHint("start", "Tap a space with the number \(selected). Your first color (\(c.name)) is already picked.", highlight: true)
+        }
+    }
+
+    private func tutorialOnFill() {
+        if hint?.key == "start" { dismissHint() }
+        showHint("fill", glideOn
+                 ? "Nice. The page glides to the next space. When a color is done, the next one picks itself."
+                 : "Nice. Pick the next color at the bottom, then tap its numbers.")
+    }
+
+    private func tutorialOnWrong() {
+        if hint?.key == "start" { dismissHint() }
+        showHint("wrong", "That space needs a different color. Look at its number and pick that color at the bottom.")
     }
 
     // MARK: colors and counts
@@ -255,6 +302,7 @@ final class PageViewModel: ObservableObject {
             fill(region)
         } else {
             pulseID = region.id                     // nothing fills; the number pulses once
+            tutorialOnWrong()
             Task { [self] in
                 try? await Task.sleep(nanoseconds: 450_000_000)
                 if pulseID == region.id { pulseID = nil }
@@ -299,7 +347,9 @@ final class PageViewModel: ObservableObject {
             selected = next.n
         }
         save()
+        if remainingCount > 0 { tutorialOnFill() }
         if remainingCount == 0 {
+            dismissHint()
             complete = true
             ProgressStore.markFinished(pageID: page.id)
             startWake()
