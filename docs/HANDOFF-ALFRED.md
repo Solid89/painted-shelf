@@ -36,7 +36,7 @@ with `python3 -m http.server` and open `/viewer/slice.html`).
 - On the shelf, Cozy Cottage's spine is 10% filled. Tap it: ten tiles, Window Cat checked,
   Teapot & Cups open, the rest locked.
 - Relaunch: it goes straight to the shelf.
-- Tap Window Cat's tile: choose Guided or Cozy. Cozy starts blank with 24 round color swatches; color every region and the Signed & Shelved frame plays.
+- Tap Window Cat's tile: choose Guided or Cozy. Cozy starts blank with round color swatches (the page colors plus 10 extras); color every region and the Signed & Shelved frame plays.
 
 ## What to send back (in #painted-shelf)
 - Every compile error, copied exactly, with file and line.
