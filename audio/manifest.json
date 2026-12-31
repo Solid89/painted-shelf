@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "format": "AAC in .m4a, 44.1 kHz stereo (or .caf). Music files in one scene must be exactly the same length and loop seamlessly.",
+  "sounds": {
+    "select":   { "file": "sfx/select.m4a",   "gain": 0.6, "when": "A color is picked from the palette" },
+    "fill":     { "file": "sfx/fill.m4a",     "gain": 0.8, "when": "A space is colored correctly (Guided)" },
+    "wrong":    { "file": "sfx/wrong.m4a",    "gain": 0.5, "when": "A wrong color is gently blocked. Soft, never a buzzer." },
+    "paint":    { "file": "sfx/paint.m4a",    "gain": 0.7, "when": "A space is colored (Cozy)" },
+    "complete": { "file": "sfx/complete.m4a", "gain": 0.9, "when": "A Guided page is finished (the wake-up starts)" },
+    "signed":   { "file": "sfx/signed.m4a",   "gain": 0.9, "when": "A Cozy page is Signed & Shelved (the chime)" },
+    "daily":    { "file": "sfx/daily.m4a",    "gain": 0.9, "when": "Today's picture is finished" }
+  },
+  "music": {
+    "shelf": {
+      "layers": [ { "file": "music/shelf.m4a", "from": 0 } ]
+    },
+    "default": {
+      "layers": [
+        { "file": "music/default-base.m4a",    "from": 0,    "note": "Warm pad. Plays from the start of a page." },
+        { "file": "music/default-melody.m4a",  "from": 0.34, "note": "Gentle melody. Fades in at about a third." },
+        { "file": "music/default-sparkle.m4a", "from": 0.67, "note": "Bells and shimmer. Fades in at about two thirds." }
+      ]
+    }
+  },
+  "notes": "A world can have its own set: add \"cozy-cottage\": { \"layers\": [...] } next to \"default\" (use the world ids from pages/catalog.json). A world without its own set uses \"default\". Every file here must have a row in audio/LICENSES.md before it is added (tools/check_audio.py checks)."
+}

@@ -95,6 +95,7 @@ struct PageView: View {
                     .onEnded { _ in vm.pinchEnded() }
             )
             .onAppear { vm.setViewSize(geo.size) }
+            .onDisappear { AudioManager.shared.setScene("shelf") }
             .onChange(of: geo.size) { newSize in vm.setViewSize(newSize) }
         }
     }

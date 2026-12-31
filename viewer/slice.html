@@ -153,7 +153,7 @@ const numbered = () => page.regions.filter(r => !r.auto);
 const pageZoom = () => Math.max((page.zoom || 1) * (390 / page.size[0]) / (fit || 390 / page.size[0]), 1);
 
 let catalog, went = false, curWorld = null;
-const show = name => document.querySelectorAll('.screen').forEach(e => e.classList.toggle('show', e.id === name));
+const show = name => { document.querySelectorAll('.screen').forEach(e => e.classList.toggle('show', e.id === name)); if (name !== 'game') musicScene('shelf'); };
 const isFinished = id => store.get(`ps.finished.guided.${id}`, false);
 const worldPages = w => w.pages;
 // Daily picture and streak. Port of tools/daily_model.js (tested); keep in step. Days are local calendar days.
@@ -271,8 +271,8 @@ $('calback').onclick = showShelf; $('calprev').onclick = () => showCalendar(calO
 const SETTINGS = [
   { key: 'ps.glide', def: true, name: 'Glide', note: 'The page zooms to the next spot to color. Guided only.', apply: v => { glideOn = v; $('glide').classList.toggle('on', v); } },
   { key: 'ps.reduceMotion', def: false, name: 'Reduce motion', note: 'A finished page stays still instead of waking up.' },
-  { key: 'ps.music', def: true, name: 'Music', note: 'There is no music yet. This is saved for when there is.' },
-  { key: 'ps.sound', def: true, name: 'Sound effects', note: 'There are no sounds yet. This is saved for when there are.' },
+  { key: 'ps.music', def: true, name: 'Music', note: 'Quiet music that builds as you color. The web check uses placeholder tones.', apply: () => musicScene(AUD.scene || 'shelf', AUD.progress || 0) },
+  { key: 'ps.sound', def: true, name: 'Sound effects', note: 'Soft sounds for coloring and finishing. The web check uses placeholder tones.' },
   { key: 'ps.reminders', def: false, name: 'Reminders', note: 'One gentle reminder after a day away, at most. Works in the iPhone app only.', disabled: true },
 ];
 function showSettings() {
@@ -327,6 +327,7 @@ async function openPage(id, m = 'guided', dk = null) {
   $('ptitle').textContent = page.title; $('back').style.display = anyFinished() ? '' : 'none';
   build();
   requestAnimationFrame(() => { layout(); glideIfNeeded(true); tutorialOnOpen(); });
+  mode === 'cozy' ? musicScene('page', 0.4) : musicProgress();
 }
 
 function build() {
@@ -431,18 +432,18 @@ function tap(r, e) {
     const target = (r.auto && r.paint) ? r : real;                    // a star, bar or cushion colors alone; specks go to the parent
     colors[target.id] = selectedHex; filled.add(target.id); paint(target);
     if (target === real) for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details without their own color follow the parent
-    save(); applyView(true); checkSigned(); return;
+    sfx('paint'); save(); applyView(true); checkSigned(); return;
   }
   if (filled.has(real.id)) return;
   if (real.n !== selected) {                                          // wrong color: nothing fills, number pulses
     const t = svg.querySelector(`text[data-id="${real.id}"]`);
     if (t) { t.classList.remove('pulse'); void t.getBBox(); t.classList.add('pulse'); }
-    tutorialOnWrong(); return;
+    sfx('wrong'); tutorialOnWrong(); return;
   }
   filled.add(real.id); paint(real);
   for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details fill only with their parent
   if (!left(selected).length) { const nxt = page.palette.find(c => left(c.n).length); if (nxt) selected = nxt.n; }
-  save(); drawPalette(); applyView(true); glideIfNeeded(false); tutorialOnFill();
+  save(); drawPalette(); applyView(true); glideIfNeeded(false); sfx('fill'); musicProgress(); tutorialOnFill();
   if (!remaining()) {
     hideHint();
     if (dailyKey) {                                    // a daily never unlocks pages, fills a spine or counts for the leaderboard
@@ -454,9 +455,59 @@ function tap(r, e) {
         $('donenote').textContent = 'Caught up. Added to your calendar.';
       }
     } else { store.set(`ps.finished.guided.${page.id}`, true); $('donenote').textContent = ''; }
-    $('done').classList.add('show'); wakeUp();
+    sfx(dailyKey && dailyKey === todayKey() ? 'daily' : 'complete'); $('done').classList.add('show'); wakeUp();
   }
 }
+
+// Sound. PLACEHOLDER TONES made in the browser, only to show WHEN things sound and how the music layers build with progress.
+// The real sounds are recorded files and licensed music listed in audio/manifest.json (see docs/AUDIO.md); none exist yet.
+const AUD = { ctx: null, events: [], layers: [], scene: null, target: [] };
+const soundOn = () => store.get('ps.sound', true), musicOn = () => store.get('ps.music', true);
+function actx() {
+  if (!AUD.ctx) { try { AUD.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AUD.ctx.state === 'suspended') AUD.ctx.resume();
+  return AUD.ctx;
+}
+function tone(c, f, t0, dur, type, gain, dest = c.destination) {
+  const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const SFX = {
+  select:   c => tone(c, 660, c.currentTime, 0.12, 'sine', 0.06),
+  fill:     c => { tone(c, 523, c.currentTime, 0.25, 'triangle', 0.10); tone(c, 784, c.currentTime + 0.06, 0.25, 'sine', 0.06); },
+  wrong:    c => tone(c, 196, c.currentTime, 0.22, 'sine', 0.07),                 // soft and low, never a buzzer
+  paint:    c => tone(c, 587, c.currentTime, 0.22, 'triangle', 0.08),
+  complete: c => [523, 659, 784, 1047].forEach((f, i) => tone(c, f, c.currentTime + i * 0.13, 0.9, 'sine', 0.09)),
+  signed:   c => [784, 988, 1175].forEach((f, i) => tone(c, f, c.currentTime + i * 0.18, 1.2, 'sine', 0.08)),
+  daily:    c => [659, 784, 988, 1319].forEach((f, i) => tone(c, f, c.currentTime + i * 0.11, 0.8, 'triangle', 0.08)),
+};
+function sfx(name) {
+  if (!soundOn()) return;                          // off means silent, and nothing is logged as played
+  AUD.events.push(name);
+  const c = actx(); if (c) SFX[name](c);
+}
+// Music: three layers that start together and fade in as the page fills (from 0, about a third, about two thirds), like the real layers will.
+const LAYER_FROM = [0, 0.34, 0.67], LAYER_CHORDS = [[130.8, 196, 261.6], [329.6, 392], [783.99, 987.77, 1318.5]], LAYER_VOL = [0.05, 0.035, 0.02];
+function musicStart() {
+  const c = actx(); if (!c || AUD.layers.length) return;
+  AUD.layers = LAYER_CHORDS.map((chord, i) => {
+    const g = c.createGain(); g.gain.value = 0; g.connect(c.destination);
+    chord.forEach(f => { const o = c.createOscillator(); o.type = i === 2 ? 'sine' : 'triangle'; o.frequency.value = f; o.connect(g); o.start(); });
+    return g;
+  });
+}
+function musicScene(scene, progress = 0) {
+  AUD.scene = scene; AUD.progress = progress;
+  const want = LAYER_FROM.map((from, i) => !musicOn() ? 0 : scene === 'shelf' ? (i === 0 ? 0.6 : 0) : (progress >= from ? 1 : 0));
+  AUD.target = want;
+  if (!AUD.ctx) return;                                                        // nothing starts until the first tap (browsers require it)
+  if (musicOn()) musicStart(); const c = AUD.ctx;
+  AUD.layers.forEach((g, i) => g.gain.setTargetAtTime(want[i] * LAYER_VOL[i], c.currentTime, 1.2));   // gentle fades
+}
+const musicProgress = () => musicScene('page', 1 - remaining() / Math.max(1, numbered().length));
+addEventListener('pointerdown', () => { if (AUD.scene) musicScene(AUD.scene, AUD.progress || 0); }, { capture: true });   // first tap starts the context
+addEventListener('visibilitychange', () => { if (AUD.ctx) document.hidden ? AUD.ctx.suspend() : AUD.ctx.resume(); });   // quiet when the app is in the background
 
 // Tutorial: a few short hints, each shown once, each dismissable. Replay from Settings.
 const TUT = ['start', 'fill', 'wrong', 'cozy'], tutSeen = k => store.get(`ps.tut.${k}`, false);
@@ -530,7 +581,7 @@ function checkSigned() {
   $('plate-date').textContent = 'Signed & Shelved · ' + when.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   const W = stage.clientWidth, H = stage.clientHeight;      // frame drawn in real pixels so the line can "draw itself"
   $('signed').querySelector('svg').outerHTML = `<svg viewBox="0 0 ${W} ${H}"><rect class="frame" pathLength="1" x="8" y="8" width="${W - 16}" height="${H - 16}" rx="6"/></svg>`;
-  $('signed').classList.remove('show'); void $('signed').offsetWidth; $('signed').classList.add('show');
+  $('signed').classList.remove('show'); void $('signed').offsetWidth; $('signed').classList.add('show'); sfx('signed');
 }
 $('signed-ok').onclick = () => { $('signed').classList.remove('show'); curWorld ? showBook(curWorld) : showShelf(); };
 
@@ -540,7 +591,7 @@ function drawPalette() {
     $('palette').replaceChildren(...all.map(c => {
       const b = document.createElement('div'); b.className = 'sw' + (c.hex === selectedHex ? ' on' : '');
       b.style.background = c.hex; b.title = c.name;
-      b.onclick = () => { selectedHex = c.hex; save(); drawPalette(); };
+      b.onclick = () => { selectedHex = c.hex; sfx('select'); save(); drawPalette(); };
       return b;
     }));
     const on = $('palette').querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -550,7 +601,7 @@ function drawPalette() {
     const b = document.createElement('div');
     b.className = 'sw' + (c.n === selected ? ' on' : '') + (left(c.n).length ? '' : ' done');
     b.style.background = c.hex; b.textContent = c.n; b.title = `${c.name} (${left(c.n).length} left)`;
-    b.onclick = () => { selected = c.n; save(); drawPalette(); glideIfNeeded(true); };
+    b.onclick = () => { selected = c.n; sfx('select'); save(); drawPalette(); glideIfNeeded(true); };
     return b;
   }));
   const on = $('palette').querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -576,7 +627,7 @@ $('glide').classList.toggle('on', glideOn);
 $('reset').onclick = () => { filled = new Set(); colors = {}; selected = page.palette[0].n; save(); build(); zoom = 1; layout(); glideIfNeeded(true); };
 $('again').onclick = () => { $('done').classList.remove('show'); showShelf(); };
 addEventListener('resize', () => { if (page) { layout(); glideIfNeeded(false); } });
-window.__ps = { state: () => ({ daily: dailyKey, mode, signed: isSigned(page.id), id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
+window.__ps = { audio: () => ({ events: AUD.events.slice(), scene: AUD.scene, target: AUD.target.slice(), gains: AUD.layers.map(g => +g.gain.value.toFixed(3)), ctx: AUD.ctx && AUD.ctx.state }), state: () => ({ daily: dailyKey, mode, signed: isSigned(page.id), id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
 boot();
 </script>
 </body>

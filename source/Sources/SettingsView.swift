@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var reminders = ProgressStore.remindersOn
     @State private var remindersDenied = false
     @State private var replayed = false
+    @State private var showCredits = false
     @State private var icloud = ProgressStore.icloudOn
     @State private var gcNote: String?
     @ObservedObject private var store = Store.shared
@@ -29,9 +30,9 @@ struct SettingsView: View {
                     .onChange(of: glide) { ProgressStore.glideOn = $0 }
                 row("Reduce motion", "A finished page stays still instead of waking up.", $reduceMotion)
                     .onChange(of: reduceMotion) { ProgressStore.reduceMotion = $0 }
-                row("Music", "There is no music yet. This is saved for when there is.", $music)
-                    .onChange(of: music) { ProgressStore.musicOn = $0 }
-                row("Sound effects", "There are no sounds yet. This is saved for when there are.", $sound)
+                row("Music", "Quiet music that builds as you color. It never plays over your own music.", $music)
+                    .onChange(of: music) { ProgressStore.musicOn = $0; AudioManager.shared.refresh() }
+                row("Sound effects", "Soft sounds for coloring and finishing. The silent switch is respected.", $sound)
                     .onChange(of: sound) { ProgressStore.soundOn = $0 }
                 row("Reminders", remindersDenied
                         ? "Notifications are off for this app in iOS Settings."
@@ -73,6 +74,15 @@ struct SettingsView: View {
                 }
                 .disabled(store.busy)
                 .listRowBackground(Color.clear)
+                Button { showCredits = true } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Credits").bold()
+                        Text("Music and sound licences.").font(.footnote).opacity(0.7)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+                .listRowBackground(Color.clear)
+                .sheet(isPresented: $showCredits) { CreditsView() }
                 Button { ProgressStore.replayTutorial(); replayed = true } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Replay tutorial").bold()
@@ -112,4 +122,30 @@ enum AppLinks {
     static let base = "https://solid89.github.io/painted-shelf/site/"
     static let privacy = URL(string: base + "privacy.html")!
     static let support = URL(string: base + "support.html")!
+}
+
+/// Third-party audio credits, from audio/credits.json (written by tools/check_audio.py --credits from audio/LICENSES.md).
+struct CreditsView: View {
+    @Environment(\.dismiss) private var dismiss
+    private struct File: Decodable { let credits: [String] }
+
+    private var lines: [String] {
+        guard let url = Bundle.main.url(forResource: "credits", withExtension: "json", subdirectory: "audio"),
+              let data = try? Data(contentsOf: url), let f = try? JSONDecoder().decode(File.self, from: data) else { return [] }
+        return f.credits
+    }
+
+    var body: some View {
+        NavigationView {
+            List {
+                if lines.isEmpty {
+                    Text("No third-party music or sounds are credited yet.").foregroundColor(.secondary)
+                } else {
+                    ForEach(lines, id: \.self) { Text($0) }
+                }
+            }
+            .navigationTitle("Credits")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
 }

@@ -114,6 +114,7 @@ struct ShelfView: View {
             .padding(14)
         }
         .background(Color(red: 0.14, green: 0.10, blue: 0.07).ignoresSafeArea())
+        .onAppear { AudioManager.shared.setScene("shelf") }
     }
 }
 

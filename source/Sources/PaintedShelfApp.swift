@@ -9,6 +9,7 @@ struct PaintedShelfApp: App {
         Task { @MainActor in
             GameCenterReporter.shared.start()
             Store.shared.start()
+            AudioManager.shared.start()
         }
     }
 

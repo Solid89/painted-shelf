@@ -106,6 +106,14 @@ final class PageViewModel: ObservableObject {
         self.signedDate = ProgressStore.signedDate(pageID: page.id)
         self.complete = mode == .guided && !nums.isEmpty && nums.allSatisfy { done.contains($0.id) }
         if !complete { tutorialOnOpen() }
+        updateMusic()
+    }
+
+    /// The music scene follows the page: the page's world, growing as it fills (Cozy sits at a calm middle level).
+    private func updateMusic() {
+        let total = max(numbered.count, 1)
+        let p = mode == .cozy ? 0.4 : 1 - Double(remainingCount) / Double(total)
+        AudioManager.shared.setScene(page.world, progress: p)
     }
 
     // MARK: tutorial (a few short hints, each shown once, each dismissable; Settings can replay them)
@@ -296,6 +304,7 @@ final class PageViewModel: ObservableObject {
     // MARK: taps
 
     func select(_ n: Int) {
+        AudioManager.shared.play(.select)
         selected = n
         save()
         glideIfNeeded(force: true)
@@ -321,6 +330,7 @@ final class PageViewModel: ObservableObject {
             fill(region)
         } else {
             pulseID = region.id                     // nothing fills; the number pulses once
+            AudioManager.shared.play(.wrong)
             tutorialOnWrong()
             Task { [self] in
                 try? await Task.sleep(nanoseconds: 450_000_000)
@@ -340,6 +350,7 @@ final class PageViewModel: ObservableObject {
     }
 
     private func paintCozy(_ region: Region) {
+        AudioManager.shared.play(.paint)
         colors[region.id] = selectedHex
         filled.insert(region.id)
         if region.auto == nil {
@@ -350,10 +361,12 @@ final class PageViewModel: ObservableObject {
         if signedDate == nil, remainingCount == 0 {   // numbered regions only; details never block it
             signedDate = ProgressStore.markSigned(pageID: page.id)
             showSigned = true
+            AudioManager.shared.play(.signed)
         }
     }
 
     func selectHex(_ hex: String) {
+        AudioManager.shared.play(.select)
         selectedHex = hex
         save()
     }
@@ -366,9 +379,11 @@ final class PageViewModel: ObservableObject {
             selected = next.n
         }
         save()
-        if remainingCount > 0 { tutorialOnFill() }
+        if remainingCount > 0 { AudioManager.shared.play(.fill); tutorialOnFill() }
+        updateMusic()
         if remainingCount == 0 {
             dismissHint()
+            AudioManager.shared.play(dailyKey != nil && dailyKey == Daily.key() ? .daily : .complete)
             complete = true
             if let day = dailyKey { ProgressStore.markDailyDone(day) } else { ProgressStore.markFinished(pageID: page.id) }
             startWake()
@@ -431,6 +446,7 @@ final class PageViewModel: ObservableObject {
 
     func reset() {
         epoch += 1                               // a deliberate restart wins over older copies on other devices
+        defer { updateMusic() }
         filled = []
         colors = [:]
         showSigned = false
