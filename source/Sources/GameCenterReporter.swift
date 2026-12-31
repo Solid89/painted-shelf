@@ -13,7 +13,10 @@ enum GameCenterIDs {
     static let wholeShelf = "ps.ach.whole_shelf"
     static let guidedHand = "ps.ach.guided_hand"
     static let freeSpirit = "ps.ach.free_spirit"
-    // The other 13 IDs (docs/GAME-CENTER.md) are added when their features exist. Nothing is reported for them until then.
+    static let dailyStarter = "ps.ach.daily_starter"
+    static let thirtyDays = "ps.ach.thirty_days"
+    static let hundredDailies = "ps.ach.hundred_dailies"
+    // The other 10 IDs (docs/GAME-CENTER.md) are added when their features exist. Nothing is reported for them until then.
 }
 
 /// Works out Game Center values from progress and reports increases. A line-for-line port of tools/gc_model.js
@@ -64,25 +67,28 @@ final class GameCenterReporter {
         return true
     }
 
-    static func compute(worlds: [[String?]], finished: [String], signed: [String: Double]) -> Values {
+    static func compute(worlds: [[String?]], finished: [String], signed: [String: Double], daily: [String] = [], today: String = Daily.key()) -> Values {
         let guided = Set(finished.filter { $0.hasPrefix("guided:") }.map { String($0.dropFirst(7)) })
         let booksDone = worlds.filter { $0.count == 10 && $0.allSatisfy { id in id.map { guided.contains($0) } ?? false } }.count
         func pct(_ n: Int, _ goal: Int) -> Int { min(100, n * 100 / goal) }
-        return Values(leaderboard: guided.count, achievements: [
+        var ach = Daily.achievements(daily, today: today)
+        for (k, v) in [
             GameCenterIDs.firstWake: pct(guided.count, 1),
             GameCenterIDs.bookFinished: pct(booksDone, 1),
             GameCenterIDs.threeBooks: pct(booksDone, 3),
             GameCenterIDs.wholeShelf: pct(booksDone, 8),
             GameCenterIDs.guidedHand: pct(guided.count, 10),
             GameCenterIDs.freeSpirit: pct(signed.count, 10),
-        ])
+        ] { ach[k] = v }
+        return Values(leaderboard: guided.count, achievements: ach)
     }
 
     /// Call after a Guided finish or a Cozy signing, and it also runs after iCloud merges and on sign-in.
     func update() {
         guard authenticated, let catalog = try? Catalog.load() else { return }
         let values = Self.compute(worlds: catalog.worlds.map { $0.pages.map { $0.id } },
-                                  finished: ProgressStore.finishedSet, signed: ProgressStore.signedDates)
+                                  finished: ProgressStore.finishedSet, signed: ProgressStore.signedDates,
+                                  daily: ProgressStore.dailyDone)
         var toReport: [GKAchievement] = []
         for (id, p) in values.achievements.sorted(by: { $0.key < $1.key }) {
             let before = defaults.integer(forKey: "ps.gc.ach.\(id)")

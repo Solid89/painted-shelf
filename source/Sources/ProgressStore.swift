@@ -48,10 +48,24 @@ enum ProgressStore {
     /// Every saved page and mode on this device: (pageID, mode).
     static func allSavedPages() -> [(pageID: String, mode: String)] {
         defaults.dictionaryRepresentation().keys.compactMap { k in
-            guard k.hasPrefix("ps.progress.") else { return nil }
+            guard k.hasPrefix("ps.progress."), !k.hasPrefix("ps.progress.daily.") else { return nil }   // daily pages stay on the device (key limit)
             let parts = k.dropFirst("ps.progress.".count).split(separator: ".", maxSplits: 1).map(String.init)
             return parts.count == 2 ? (pageID: parts[1], mode: parts[0]) : nil
         }
+    }
+
+    // MARK: daily picture: the days (YYYY-MM-DD) a daily was finished. Only ever grows. Dailies never unlock pages or count for the leaderboard.
+
+    static var dailyDone: [String] {
+        get { defaults.stringArray(forKey: "ps.dailyDone") ?? [] }
+        set { defaults.set(newValue, forKey: "ps.dailyDone") }
+    }
+
+    static func markDailyDone(_ day: String) {
+        guard !dailyDone.contains(day) else { return }
+        dailyDone = Daily.merge(dailyDone, [day])
+        CloudSync.shared.finishedOrSignedChanged()
+        Task { @MainActor in GameCenterReporter.shared.update() }
     }
 
     // MARK: finished pages and signed dates (only ever grow)

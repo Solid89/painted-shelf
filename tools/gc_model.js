@@ -3,9 +3,10 @@
 // Only what the game can do today is worked out. Achievements for modes/features that don't exist yet
 // (Seasons, Story, daily, postcards, favorites, mystery/twist/finale pages, Four Ways, Every Page) return nothing,
 // so they are never reported until they are built.
+const daily = require('./daily_model');
 const BOOK_SIZE = 10;
 // worlds: [{pages: [id|null x10]}]; finished: ["guided:window-cat", ...]; signed: {pageID: date} (Cozy).
-function compute(worlds, finished, signed) {
+function compute(worlds, finished, signed, dailyDone, today) {
   const guided = new Set(finished.filter(s => s.startsWith('guided:')).map(s => s.slice(7)));
   const booksDone = worlds.filter(w => w.pages.length === BOOK_SIZE && w.pages.every(id => id && guided.has(id))).length;
   const cozy = Object.keys(signed || {}).length;
@@ -19,6 +20,7 @@ function compute(worlds, finished, signed) {
       'ps.ach.whole_shelf': pct(booksDone, 8),
       'ps.ach.guided_hand': pct(guided.size, 10),
       'ps.ach.free_spirit': pct(cozy, 10),
+      ...(today ? daily.achievements(dailyDone || [], today) : {}),   // Daily Starter, Thirty Days Running, A Hundred Dailies
     },
   };
 }

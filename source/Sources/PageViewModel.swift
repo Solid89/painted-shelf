@@ -50,9 +50,16 @@ final class PageViewModel: ObservableObject {
     var scale: CGFloat { fit * zoom }
     var numbersVisible: Bool { zoom >= pageZoom - 0.01 }
 
-    init(page: PageData, mode: PlayMode = .guided) {
+    /// Set for the daily picture ("YYYY-MM-DD"). It plays like Guided, saves under that day, and when finished it
+    /// only extends the streak: no unlock, no spine, no leaderboard.
+    let dailyKey: String?
+    private var progressMode: String { dailyKey != nil ? "daily" : mode.rawValue }
+    private var progressID: String { dailyKey ?? page.id }
+
+    init(page: PageData, mode: PlayMode = .guided, dailyKey: String? = nil) {
         self.page = page
         self.mode = mode
+        self.dailyKey = dailyKey
         var map: [String: Path] = [:]
         var boxes: [String: CGRect] = [:]
         for r in page.regions {
@@ -82,7 +89,7 @@ final class PageViewModel: ObservableObject {
                 .map { CGPoint(x: $0[0], y: $0[1]) }
             : []
 
-        let saved = ProgressStore.load(pageID: page.id, mode: mode.rawValue)
+        let saved = ProgressStore.load(pageID: dailyKey ?? page.id, mode: dailyKey != nil ? "daily" : mode.rawValue)
         self.epoch = saved.epoch ?? 0
         self.selected = saved.selected ?? page.palette.first?.n ?? 1   // first color pre-selected
         self.selectedHex = saved.selectedHex ?? page.palette.first?.hex ?? "#ffffff"
@@ -353,7 +360,7 @@ final class PageViewModel: ObservableObject {
         if remainingCount == 0 {
             dismissHint()
             complete = true
-            ProgressStore.markFinished(pageID: page.id)
+            if let day = dailyKey { ProgressStore.markDailyDone(day) } else { ProgressStore.markFinished(pageID: page.id) }
             startWake()
         } else {
             glideIfNeeded()
@@ -405,11 +412,11 @@ final class PageViewModel: ObservableObject {
 
     private func save() {
         if mode == .cozy {
-            ProgressStore.save(PageProgress(colors: colors, selectedHex: selectedHex, epoch: epoch), pageID: page.id, mode: mode.rawValue)
+            ProgressStore.save(PageProgress(colors: colors, selectedHex: selectedHex, epoch: epoch), pageID: progressID, mode: progressMode)
             return
         }
         let ids = numbered.filter { filled.contains($0.id) }.map { $0.id }
-        ProgressStore.save(PageProgress(filled: ids, selected: selected, epoch: epoch), pageID: page.id)
+        ProgressStore.save(PageProgress(filled: ids, selected: selected, epoch: epoch), pageID: progressID, mode: progressMode)
     }
 
     func reset() {

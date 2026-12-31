@@ -17,7 +17,7 @@ Cozy mode (free color, any region, repaint freely, no numbers) opens after the f
 Finishing a Guided page plays the wake-up (Window Cat: stars twinkle, moon glows, steam drifts, cat breathes; other pages: sparkles and a light sweep). It is skipped when iOS Reduce Motion is on.
 Settings (gear on the shelf): Glide, Reduce motion, Music and Sound effects (saved, no audio yet), Reminders (one local notification at most, 6 pm the day after the player last opened the app; iOS asks permission when the toggle goes on; no capability needed).
 First-time hints (tutorial): four short cards, each shown once and dismissable (first launch, first fill, first wrong color, first Cozy page). Settings has Replay tutorial.
-iCloud sync (needs one capability, below). Game Center reporting (6 achievements + leaderboard; needs the Game Center capability and the IDs registered). StoreKit 2 skeleton and Restore Purchases (`docs/STOREKIT.md`; no shop screen yet because nothing sold exists). Not built yet: audio, daily, shop screen.
+iCloud sync (needs one capability, below). Game Center reporting (9 achievements + leaderboard; needs the Game Center capability and the IDs registered). StoreKit 2 skeleton and Restore Purchases (`docs/STOREKIT.md`; no shop screen yet because nothing sold exists). Daily picture and streak (`docs/DAILY.md`). Not built yet: audio, shop screen.
 
 The same rules run and are tested in a browser: `viewer/slice.html` (serve the repo root
 with `python3 -m http.server` and open `/viewer/slice.html`).
@@ -63,6 +63,7 @@ If you fix a compile error yourself, say which file and what you changed so Clau
 - `ShelfViews.swift`: title screen, spines, shelf home, book screen.
 - `SettingsView.swift`: the settings screen.
 - `Notifier.swift`: the opt-in reminder.
+- `Daily.swift`: daily picture and streak (tested model `tools/daily_model.js`).
 - `Store.swift`: StoreKit 2.
 - `GameCenterReporter.swift`: Game Center (IDs in `docs/GAME-CENTER.md`).
 - `SyncMerge.swift`, `CloudSync.swift`: iCloud sync (tested model in `tools/sync_model.js`).

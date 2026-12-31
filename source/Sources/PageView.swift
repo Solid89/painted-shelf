@@ -198,6 +198,9 @@ struct PageView: View {
             Spacer()
             VStack(spacing: 8) {
                 Text("Page complete").font(.headline)
+                if let day = vm.dailyKey {
+                    Text("Daily done \u{00B7} \(Daily.stats(ProgressStore.dailyDone, today: day).current)-day streak").font(.subheadline)
+                }
                 Button { onFinish() } label: {
                     Text("Back to the shelf").padding(.horizontal, 16).frame(minHeight: 44)
                         .background(Color(red: 0.29, green: 0.25, blue: 0.53)).cornerRadius(8)

@@ -1,0 +1,16 @@
+const assert = require('assert'); const d = require('./daily_model'); let n = 0;
+const t = (name, f) => { f(); n++; console.log('ok  ' + name); };
+const days = (start, count, skip = []) => Array.from({ length: count }, (_, i) => d.keyOf(d.dayNumber(start) + i)).filter((_, i) => !skip.includes(i));
+t('the same date gives the same page on every device', () => { const ids = ['a', 'b', 'c']; assert.strictEqual(d.pick(ids, '2026-12-31'), d.pick([...ids], '2026-12-31')); });
+t('consecutive days rotate through every page', () => { const ids = ['a', 'b', 'c', 'd']; const seen = new Set(days('2027-01-01', 4).map(k => d.pick(ids, k))); assert.strictEqual(seen.size, 4); });
+t('no pages: no daily', () => assert.strictEqual(d.pick([], '2026-12-31'), null));
+t('streak counts back from today', () => assert.deepStrictEqual(d.stats(days('2026-12-27', 5), '2026-12-31'), { current: 5, best: 5, total: 5, doneToday: true }));
+t('today not done yet: streak stays alive from yesterday', () => { const s = d.stats(days('2026-12-27', 4), '2026-12-31'); assert.strictEqual(s.current, 4); assert.strictEqual(s.doneToday, false); });
+t('a missed day ends the current streak, not the best', () => { const s = d.stats(days('2026-12-20', 11, [5]), '2026-12-30'); assert.strictEqual(s.current, 5); assert.strictEqual(s.best, 5); assert.strictEqual(s.total, 10); });
+t('two days missed: current is 0', () => assert.strictEqual(d.stats(days('2026-12-20', 3), '2026-12-31').current, 0));
+t('a future date (clock set forward) counts for nothing', () => assert.strictEqual(d.stats(['2027-03-01', '2027-03-02'], '2026-12-31').total, 0));
+t('streaks cross month and year ends', () => assert.strictEqual(d.stats(days('2026-12-29', 5), '2027-01-02').current, 5));
+t('merging devices only adds days, in either order', () => { const a = ['2026-12-29', '2026-12-30'], b = ['2026-12-30', '2026-12-31']; assert.deepStrictEqual(d.merge(a, b), d.merge(b, a)); assert.strictEqual(d.merge(a, b).length, 3); });
+t('merging two devices can complete a streak neither had alone', () => { const m = d.merge(['2026-12-29', '2026-12-31'], ['2026-12-30']); assert.strictEqual(d.stats(m, '2026-12-31').current, 3); });
+t('achievements follow best streak and total', () => { const a = d.achievements(days('2026-12-01', 10), '2026-12-31'); assert.strictEqual(a['ps.ach.daily_starter'], 100); assert.strictEqual(a['ps.ach.thirty_days'], 33); assert.strictEqual(a['ps.ach.hundred_dailies'], 10); });
+console.log(`\n${n} passed`);

@@ -67,6 +67,9 @@ final class CloudSync {
         guard enabled else { return }
         let finished = SyncMerge.union(ProgressStore.finishedSet, decode([String].self, "ps.finished") ?? [])
         let signed = SyncMerge.signed(ProgressStore.signedDates, decode([String: Double].self, "ps.signed") ?? [:])
+        let daily = Daily.merge(ProgressStore.dailyDone, decode([String].self, "ps.daily") ?? [])
+        ProgressStore.dailyDone = daily
+        encode(daily, "ps.daily")
         ProgressStore.finishedSet = finished
         ProgressStore.signedDates = signed
         encode(finished, "ps.finished")

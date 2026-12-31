@@ -33,6 +33,7 @@ struct RootView: View {
     @State private var screen: Screen = .title
     @State private var catalog: Result<Catalog, Error> = Result(catching: { try Catalog.load() })
     @State private var world: Catalog.World?
+    @State private var dailyKey: String?      // set while today's picture is open
     @State private var refresh = 0           // bumps when iCloud brings changes, so shelf and book redraw
 
     var body: some View {
@@ -62,12 +63,13 @@ struct RootView: View {
                     go(cat)
                 }
         case .shelf:
-            ShelfView(catalog: cat, onOpen: { w in world = w; screen = .book(w) }, onSettings: { screen = .settings })
+            ShelfView(catalog: cat, onOpen: { w in world = w; screen = .book(w) }, onSettings: { screen = .settings },
+                      onDaily: { id, day in dailyKey = day; screen = .page(id, .guided) })
                 .id(refresh)
         case .settings:
             SettingsView(onBack: { screen = .shelf })
         case .book(let w):
-            BookView(world: w, cozyOpen: cat.anyFinished, onBack: { screen = .shelf }, onOpen: { screen = .page($0, $1) })
+            BookView(world: w, cozyOpen: cat.anyFinished, onBack: { screen = .shelf }, onOpen: { dailyKey = nil; screen = .page($0, $1) })
                 .id(refresh)
         case .page(let id, let mode):
             pageView(id, mode, cat)
@@ -78,11 +80,11 @@ struct RootView: View {
     private func pageView(_ id: String, _ mode: PlayMode, _ cat: Catalog) -> some View {
         switch Result(catching: { try PageLoader.load(named: id) }) {
         case .success(let page):
-            PageView(vm: PageViewModel(page: page, mode: mode),
+            PageView(vm: PageViewModel(page: page, mode: mode, dailyKey: dailyKey),
                      showBack: cat.anyFinished,
                      onBack: { screen = world.map { .book($0) } ?? .shelf },
                      onFinish: { screen = mode == .cozy ? (world.map { .book($0) } ?? .shelf) : .shelf })
-                .id(id + mode.rawValue)
+                .id(id + mode.rawValue + (dailyKey ?? ""))
                 .onAppear { ProgressStore.hasLaunched = true }
         case .failure(let error):
             Text("Could not load the page:\n\(error.localizedDescription)").multilineTextAlignment(.center).padding()

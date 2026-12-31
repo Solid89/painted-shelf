@@ -75,6 +75,7 @@
   #done { position: absolute; inset: 0; display: none; place-items: end center; padding-bottom: 6%; text-align: center; pointer-events: none; }
   #done.show { display: grid; }
   #done > div { background: #1d1a22e6; border: 1px solid #5b5566; border-radius: 12px; padding: 10px 18px; pointer-events: auto; opacity: 0; animation: fade .9s 1.6s forwards; }
+  #dailybtn { margin: 8px 14px; } #dailybtn.off { display: none; }
   #done h2 { margin: 0 0 6px; font-size: 17px; }
   /* wake-up: every effect lives in the game; the page file only names which regions move (wake.layers) */
   .wk { transform-box: fill-box; transform-origin: center; }
@@ -94,7 +95,7 @@
 </head>
 <body>
 <div id="title" class="screen"><h1>Painted Shelf</h1><p>Painting &amp; Coloring Worlds</p><small>Tap to begin</small></div>
-<div id="shelf" class="screen"><div class="bar"><h2>Pigment Hollow</h2><button id="gear" aria-label="Settings">⚙</button></div><div id="rows"></div><div id="toast"></div></div>
+<div id="shelf" class="screen"><div class="bar"><h2>Pigment Hollow</h2><button id="gear" aria-label="Settings">⚙</button></div><button id="dailybtn" class="tile"></button><div id="rows"></div><div id="toast"></div></div>
 <div id="settings" class="screen"><div class="bar"><button id="setback">‹ Shelf</button><h2>Settings</h2></div><div id="setrows"></div></div>
 <div id="book" class="screen"><div class="bar"><button id="bookback">‹ Shelf</button><h2 id="booktitle"></h2></div><div class="tiles" id="tiles"></div></div>
 <div id="game" class="screen">
@@ -109,7 +110,7 @@
     <div id="hint" role="status"><span id="hinttext"></span><button id="hintok">Got it</button></div>
   <div id="signed"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="frame" pathLength="1" x="1.5" y="1.5" width="97" height="97" rx="2"/></svg><div class="ribbon"></div>
     <div class="plate"><b id="plate-title"></b><small id="plate-date"></small><br><button id="signed-ok">Back to the book</button></div></div>
-  <div id="done"><div><h2>Page complete</h2><button id="again">Back to the shelf</button></div></div>
+  <div id="done"><div><h2>Page complete</h2><p id="donenote" style="margin:0 0 8px"></p><button id="again">Back to the shelf</button></div></div>
 </div>
 <div id="palette"></div>
 </div>
@@ -133,6 +134,18 @@ let catalog, went = false, curWorld = null;
 const show = name => document.querySelectorAll('.screen').forEach(e => e.classList.toggle('show', e.id === name));
 const isFinished = id => store.get(`ps.finished.guided.${id}`, false);
 const worldPages = w => w.pages;
+// Daily picture and streak. Port of tools/daily_model.js (tested); keep in step. Days are local calendar days.
+const dayNumber = k => Math.floor(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 864e5);
+const todayKey = () => new URLSearchParams(location.search).get('today') || (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date());
+const playableIds = () => catalog.worlds.flatMap(w => w.pages.map(p => p.id).filter(Boolean));
+const dailyPick = k => { const ids = playableIds(); return ids.length ? ids[((dayNumber(k) % ids.length) + ids.length) % ids.length] : null; };
+const dailyDone = () => store.get('ps.daily.done', []);
+function dailyStats(today = todayKey()) {
+  const days = new Set(dailyDone().filter(k => dayNumber(k) <= dayNumber(today)).map(dayNumber)), t = dayNumber(today);
+  let cur = 0, n = days.has(t) ? t : t - 1; while (days.has(n)) { cur++; n--; }
+  return { current: cur, total: days.size, doneToday: days.has(t) };
+}
+let dailyKey = null;
 const anyFinished = () => catalog.worlds.some(w => w.pages.some(p => p.id && isFinished(p.id)));
 const finishedCount = w => w.pages.filter(p => p.id && isFinished(p.id)).length;
 const unlocked = (w, i) => !!w.pages[i].id && (i === 0 || isFinished(w.pages[i - 1].id));
@@ -167,6 +180,12 @@ function spineSVG(w) {                               // colour rises from the bo
 
 function showShelf() {
   const rows = $('rows'); rows.replaceChildren(); $('toast').textContent = '';
+  const db = $('dailybtn'), dk = todayKey(), did = dailyPick(dk), ds = dailyStats(dk), dpage = catalog.worlds.flatMap(w => w.pages).find(p => p.id === did);
+  db.classList.toggle('off', !did);
+  if (did) {
+    db.innerHTML = `<span style="font-size:20px">${ds.doneToday ? '✓' : '☀'}</span><span><b>Today's picture${ds.doneToday ? ' · done' : ''}</b><small>${dpage ? dpage.title : ''} · ${ds.current ? ds.current + '-day streak' : 'start a streak'}</small></span>`;
+    db.onclick = () => openPage(did, 'guided', dk);
+  }
   for (let r = 0; r < 2; r++) {
     const row = document.createElement('div'); row.className = 'row';
     for (const w of catalog.worlds.slice(r * 4, r * 4 + 4)) {
@@ -235,12 +254,12 @@ function chooseMode(p) {
   $('m-cancel').onclick = () => $('modes').classList.remove('show');
 }
 
-async function openPage(id, m = 'guided') {
-  show('game');
+async function openPage(id, m = 'guided', dk = null) {
+  show('game'); dailyKey = dk;
   page = await (await fetch(`../pages/${id}.json`)).json();
   store.set('ps.launched', true);
   mode = m;
-  const saved = store.get(`ps.progress.${mode}.${page.id}`, { filled: [], selected: null, colors: {}, selectedHex: null });
+  const saved = store.get(dailyKey ? `ps.progress.daily.${dailyKey}` : `ps.progress.${mode}.${page.id}`, { filled: [], selected: null, colors: {}, selectedHex: null });
   if (mode === 'cozy') {                              // Cozy starts blank: free color, no numbers, nothing blocked
     colors = saved.colors || {}; filled = new Set(Object.keys(colors));
     selectedHex = saved.selectedHex || page.palette[0].hex;
@@ -363,7 +382,14 @@ function tap(r, e) {
   for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details fill only with their parent
   if (!left(selected).length) { const nxt = page.palette.find(c => left(c.n).length); if (nxt) selected = nxt.n; }
   save(); drawPalette(); applyView(true); glideIfNeeded(false); tutorialOnFill();
-  if (!remaining()) { hideHint(); store.set(`ps.finished.guided.${page.id}`, true); $('done').classList.add('show'); wakeUp(); }
+  if (!remaining()) {
+    hideHint();
+    if (dailyKey) {                                    // a daily never unlocks pages, fills a spine or counts for the leaderboard
+      if (!dailyDone().includes(dailyKey)) store.set('ps.daily.done', [...dailyDone(), dailyKey].sort());
+      const st = dailyStats(dailyKey); $('donenote').textContent = `Daily done · ${st.current}-day streak`;
+    } else { store.set(`ps.finished.guided.${page.id}`, true); $('donenote').textContent = ''; }
+    $('done').classList.add('show'); wakeUp();
+  }
 }
 
 // Tutorial: a few short hints, each shown once, each dismissable. Replay from Settings.
@@ -427,7 +453,7 @@ function wakeUp() {
 
 function save() {
   if (mode === 'cozy') store.set(`ps.progress.cozy.${page.id}`, { colors, selectedHex });
-  else store.set(`ps.progress.guided.${page.id}`, { filled: [...filled], selected });
+  else store.set(dailyKey ? `ps.progress.daily.${dailyKey}` : `ps.progress.guided.${page.id}`, { filled: [...filled], selected });
 }
 
 // Signed & Shelved: a still, muted finish. No wake-up, no unlock, no book progress.
@@ -484,7 +510,7 @@ $('glide').classList.toggle('on', glideOn);
 $('reset').onclick = () => { filled = new Set(); colors = {}; selected = page.palette[0].n; save(); build(); zoom = 1; layout(); glideIfNeeded(true); };
 $('again').onclick = () => { $('done').classList.remove('show'); showShelf(); };
 addEventListener('resize', () => { if (page) { layout(); } });
-window.__ps = { state: () => ({ mode, signed: isSigned(page.id), id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
+window.__ps = { state: () => ({ daily: dailyKey, mode, signed: isSigned(page.id), id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
 boot();
 </script>
 </body>
