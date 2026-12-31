@@ -4,7 +4,10 @@ import SwiftUI
 struct PaintedShelfApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
-    init() { CloudSync.shared.start() }
+    init() {
+        CloudSync.shared.start()
+        Task { @MainActor in GameCenterReporter.shared.start() }
+    }
 
     var body: some Scene {
         WindowGroup {

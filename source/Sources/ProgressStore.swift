@@ -70,6 +70,7 @@ enum ProgressStore {
         guard !isFinished(pageID: pageID, mode: mode) else { return }
         finishedSet = finishedSet + ["\(mode):\(pageID)"]
         CloudSync.shared.finishedOrSignedChanged()
+        Task { @MainActor in GameCenterReporter.shared.update() }
     }
 
     /// Cozy: when a page was Signed & Shelved, in seconds since 1970 (first time only).
@@ -87,6 +88,7 @@ enum ProgressStore {
         let now = Date()
         signedDates[pageID] = now.timeIntervalSince1970
         CloudSync.shared.finishedOrSignedChanged()
+        Task { @MainActor in GameCenterReporter.shared.update() }
         return now
     }
 

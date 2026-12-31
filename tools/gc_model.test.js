@@ -1,0 +1,20 @@
+const assert = require('assert'); const { compute, plan } = require('./gc_model'); let n = 0;
+const t = (name, f) => { f(); n++; console.log('ok  ' + name); };
+const ids = p => Array.from({ length: 10 }, (_, i) => p + i);
+const worlds = [{ pages: ids('a') }, { pages: ids('b') }, { pages: [...ids('c').slice(0, 4), ...Array(6).fill(null)] }];
+const fin = l => l.map(i => 'guided:' + i);
+t('nothing finished: all zero', () => { const v = compute(worlds, [], {}); assert.strictEqual(v.leaderboard, 0); assert(Object.values(v.achievements).every(p => p === 0)); });
+t('one page: First Wake done, Guided Hand 10%', () => { const v = compute(worlds, fin(['a0']), {}); assert.strictEqual(v.achievements['ps.ach.first_wake'], 100); assert.strictEqual(v.achievements['ps.ach.guided_hand'], 10); assert.strictEqual(v.leaderboard, 1); });
+t('a whole book: Book Finished, Three Books 33%, Whole Shelf 12%', () => { const v = compute(worlds, fin(ids('a')), {}); assert.strictEqual(v.achievements['ps.ach.book_finished'], 100); assert.strictEqual(v.achievements['ps.ach.three_books'], 33); assert.strictEqual(v.achievements['ps.ach.whole_shelf'], 12); assert.strictEqual(v.achievements['ps.ach.guided_hand'], 100); });
+t('a book with coming-soon slots never counts as finished', () => { const v = compute(worlds, fin(ids('c').slice(0, 4)), {}); assert.strictEqual(v.achievements['ps.ach.book_finished'], 0); });
+t('Cozy signed pages count only for Free Spirit, not the leaderboard', () => { const v = compute(worlds, [], { x: 1, y: 2 }); assert.strictEqual(v.achievements['ps.ach.free_spirit'], 20); assert.strictEqual(v.leaderboard, 0); });
+t('the same page finished twice counts once', () => { assert.strictEqual(compute(worlds, ['guided:a0', 'guided:a0'], {}).leaderboard, 1); });
+t('a Cozy "finished" entry is ignored by the leaderboard', () => { assert.strictEqual(compute(worlds, ['cozy:a0'], {}).leaderboard, 0); });
+t('unbuilt achievements are never reported', () => { const v = compute(worlds, fin(ids('a')), {}); for (const id of ['mystery_solver', 'twist_master', 'finale_night', 'four_ways', 'season_keeper', 'storyteller', 'postcard_sent', 'album_maker', 'daily_starter', 'thirty_days', 'hundred_dailies', 'year_of_seasons', 'every_page']) assert(!(('ps.ach.' + id) in v.achievements)); });
+t('plan sends only increases, banner only on the first 100', () => {
+  const v = compute(worlds, fin(['a0']), {});
+  const p1 = plan(v, {}, 0); assert.strictEqual(p1.score, 1); assert(p1.achievements.find(a => a.id === 'ps.ach.first_wake').banner);
+  const p2 = plan(v, { 'ps.ach.first_wake': 100, 'ps.ach.guided_hand': 10 }, 1); assert.deepStrictEqual(p2, { achievements: [], score: null });
+});
+t('a lower value is never sent (e.g. after a reset of the shown value)', () => { assert.strictEqual(plan({ leaderboard: 2, achievements: { 'ps.ach.guided_hand': 20 } }, { 'ps.ach.guided_hand': 50 }, 5).achievements.length, 0); });
+console.log(`\n${n} passed`);

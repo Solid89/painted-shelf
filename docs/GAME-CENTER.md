@@ -67,6 +67,8 @@ Points: 25+50+75+75+50+50+75+40+50+50+50+50+20+40+50+50+75+50+75 = 1000.
 
 ## Where it lands in the code
 
-- `GameCenterIDs`: one enum holding the IDs above (to be built with the settings batch).
-- `GameCenterReporter`: takes the merged progress, works out each achievement's `percentComplete`, and reports it.
+- `GameCenterIDs`: one enum holding the IDs. **Built now: the leaderboard and 6 achievements** (First Wake-Up, Book Finished, Three Books, The Whole Shelf, Guided Hand, Free Spirit). The other 13 need features that don't exist yet and are added with them. Nothing is reported for them until then.
+- `GameCenterReporter` (`source/Sources/GameCenterReporter.swift`): works out the values from the merged progress and reports increases. Tested model: `tools/gc_model.js` (`node tools/gc_model.test.js`, 10 checks).
+- Sign-in: the iOS sign-in screen is never presented by the game (rule 2). Kelvin to confirm that is wanted; otherwise a player can only sign in through iOS Settings.
+- Xcode: add the **Game Center** capability (Alfred/Kelvin), then register the IDs in App Store Connect.
 - The Game Center capability and the achievement/leaderboard setup in App Store Connect are Alfred/Kelvin's.
