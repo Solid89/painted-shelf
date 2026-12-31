@@ -92,3 +92,11 @@ It says `CHECK THE PICTURE` when the mean is over 10/255 or over 8% of pixels di
 same on its own: `compare.py pages/x.json art/x.jpg checks/x.jpg`. Skip it with `--no-check`.
 The score mostly measures outline position and lost small detail (stripes, folds, grain). It does not judge taste,
 so always look at the picture.
+
+## Wake layers for every page (Dec 31)
+All 14 pages now have wake layers from `tools/wake/<page>.json`, applied by `tools/wake.py` at the end of `tools/trace_all.sh`
+(ids change on every re-trace, so layers are written by points and polygons, not ids). Layers use `points` (the topmost
+region under each point) or `within` (a polygon, or a list of polygons: every region whose bounding box sits inside it, so a
+whole animal with its spots moves as one). `tools/wake_check.py <page-id> out.png` paints each layer over the art for a visual
+check. Animals breathe, sun/moon/lanterns/windows/fire glow, stars and spray twinkle, smoke/clouds/canopies/curtains drift.
+Known limits: steam and curtains that merge with the wall can't be picked (skipped); blink and tail swish need separate shapes.

@@ -1,0 +1,79 @@
+{
+ "layers": [
+  {
+   "name": "window",
+   "animation": "glow",
+   "points": [
+    [
+     342,
+     425
+    ]
+   ]
+  },
+  {
+   "name": "lantern",
+   "animation": "glow",
+   "points": [
+    [
+     213,
+     400
+    ]
+   ]
+  },
+  {
+   "name": "puddles",
+   "animation": "glow",
+   "points": [
+    [
+     550,
+     1050
+    ]
+   ]
+  },
+  {
+   "name": "cat",
+   "animation": "breathe",
+   "points": [
+    [
+     463,
+     650
+    ]
+   ],
+   "pivot": [
+    463,
+    683
+   ],
+   "withDetails": true
+  },
+  {
+   "name": "basket-left",
+   "animation": "breathe",
+   "points": [
+    [
+     125,
+     283
+    ]
+   ],
+   "pivot": [
+    125,
+    142
+   ],
+   "withDetails": true
+  },
+  {
+   "name": "basket-right",
+   "animation": "breathe",
+   "points": [
+    [
+     642,
+     370
+    ]
+   ],
+   "pivot": [
+    642,
+    242
+   ],
+   "withDetails": true
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "layers": [
+  {
+   "name": "cloud",
+   "animation": "drift",
+   "points": [
+    [
+     683,
+     225
+    ]
+   ]
+  },
+  {
+   "name": "flowers",
+   "animation": "breathe",
+   "pivot": [
+    250,
+    567
+   ],
+   "withDetails": true,
+   "within": [
+    [
+     92,
+     175
+    ],
+    [
+     400,
+     175
+    ],
+    [
+     400,
+     417
+    ],
+    [
+     92,
+     417
+    ]
+   ]
+  }
+ ]
+}
