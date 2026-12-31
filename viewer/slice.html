@@ -63,8 +63,23 @@
   #signed .plate b { display: block; font-size: 17px; } #signed .plate small { color: #e8d9bb; }
   #signed .ribbon { position: absolute; top: 0; right: 9%; width: 26px; height: 15%; background: #b23a48; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); opacity: 0; animation: fade .9s 1.2s forwards; }
   @keyframes fade { to { opacity: 1; } }
-  #done { position: absolute; inset: 0; display: none; place-items: center; background: #000a; text-align: center; }
+  #done { position: absolute; inset: 0; display: none; place-items: end center; padding-bottom: 6%; text-align: center; pointer-events: none; }
   #done.show { display: grid; }
+  #done > div { background: #1d1a22e6; border: 1px solid #5b5566; border-radius: 12px; padding: 10px 18px; pointer-events: auto; opacity: 0; animation: fade .9s 1.6s forwards; }
+  #done h2 { margin: 0 0 6px; font-size: 17px; }
+  /* wake-up: every effect lives in the game; the page file only names which regions move (wake.layers) */
+  .wk { transform-box: fill-box; transform-origin: center; }
+  .wk-twinkle { animation: wk-twinkle 1.7s ease-in-out infinite; }
+  @keyframes wk-twinkle { 50% { transform: scale(1.35) rotate(12deg); filter: brightness(1.25); } }
+  .wk-glow { animation: wk-glow 2.6s ease-in-out infinite; }
+  @keyframes wk-glow { 50% { filter: drop-shadow(0 0 22px #fff3c4) brightness(1.08); } }
+  .wk-drift { animation: wk-drift 3.2s ease-in-out infinite; }
+  @keyframes wk-drift { 0% { transform: translateY(8px); opacity: .25; } 50% { opacity: 1; } 100% { transform: translateY(-26px); opacity: .1; } }
+  .wk-breathe { transform-box: view-box; animation: wk-breathe 3.4s ease-in-out infinite; }
+  @keyframes wk-breathe { 50% { transform: scale(1.006, 1.016); } }
+  .sparkle { animation: wk-twinkle 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .sweep { animation: sweep 2.6s ease-in-out 1 forwards; mix-blend-mode: soft-light; pointer-events: none; }
+  @keyframes sweep { from { transform: translateX(-120%); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
   #info { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #b9b0c4; pointer-events: none; }
 </style>
 </head>
@@ -83,7 +98,7 @@
 <div id="stage"><div id="world"></div><div id="info"></div>
     <div id="signed"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="frame" pathLength="1" x="1.5" y="1.5" width="97" height="97" rx="2"/></svg><div class="ribbon"></div>
     <div class="plate"><b id="plate-title"></b><small id="plate-date"></small><br><button id="signed-ok">Back to the book</button></div></div>
-  <div id="done"><div><h2>Page complete</h2><p>(The wake-up animation comes later.)</p><button id="again">Back to the shelf</button></div></div>
+  <div id="done"><div><h2>Page complete</h2><button id="again">Back to the shelf</button></div></div>
 </div>
 <div id="palette"></div>
 </div>
@@ -307,7 +322,35 @@ function tap(r, e) {
   for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details fill only with their parent
   if (!left(selected).length) { const nxt = page.palette.find(c => left(c.n).length); if (nxt) selected = nxt.n; }
   save(); drawPalette(); applyView(true); glideIfNeeded(false);
-  if (!remaining()) { store.set(`ps.finished.guided.${page.id}`, true); $('done').classList.add('show'); }
+  if (!remaining()) { store.set(`ps.finished.guided.${page.id}`, true); $('done').classList.add('show'); wakeUp(); }
+}
+
+// Wake-up (Guided finish). Pages name their moving parts in wake.layers; a page with none gets sparkles and a light sweep.
+const reducedMotion = () => store.get('ps.reduceMotion', false) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function wakeUp() {
+  if (reducedMotion()) return;                                   // accessibility: a still, finished page
+  const [W, H] = page.size, layers = (page.wake && page.wake.layers) || [];
+  const el = id => svg.querySelector(`path[data-id="${id}"]`);
+  layers.forEach(L => L.regions.forEach((id, i) => {
+    const e = el(id); if (!e) return;
+    e.classList.add('wk', 'wk-' + L.animation); e.style.animationDelay = (i * 0.37) + 's';
+    if (L.pivot) e.style.transformOrigin = `${L.pivot[0]}px ${L.pivot[1]}px`;
+  }));
+  if (!layers.length) {                                          // generic wake: sparkles on the numbered regions' centres
+    const pts = numbered().map(r => r.label).filter((p, i) => i % 2 === 0).slice(0, 14);
+    pts.forEach((p, i) => {
+      const c = document.createElementNS(NS, 'path'), r = W * 0.012;
+      c.setAttribute('d', `M${p[0]} ${p[1] - r * 2}L${p[0] + r * .5} ${p[1] - r * .5}L${p[0] + r * 2} ${p[1]}L${p[0] + r * .5} ${p[1] + r * .5}L${p[0]} ${p[1] + r * 2}L${p[0] - r * .5} ${p[1] + r * .5}L${p[0] - r * 2} ${p[1]}L${p[0] - r * .5} ${p[1] - r * .5}Z`);
+      c.setAttribute('fill', '#fff6d0'); c.setAttribute('class', 'sparkle'); c.style.animationDelay = (i * 0.29) + 's'; c.style.pointerEvents = 'none';
+      svg.appendChild(c);
+    });
+  }
+  const g = document.createElementNS(NS, 'linearGradient'); g.id = 'sw';                      // one soft light sweep across the page
+  g.innerHTML = '<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>';
+  const defs = document.createElementNS(NS, 'defs'); defs.appendChild(g); svg.appendChild(defs);
+  const sweep = document.createElementNS(NS, 'rect');
+  sweep.setAttribute('x', 0); sweep.setAttribute('y', 0); sweep.setAttribute('width', W); sweep.setAttribute('height', H);
+  sweep.setAttribute('fill', 'url(#sw)'); sweep.setAttribute('class', 'sweep'); svg.appendChild(sweep);
 }
 
 function save() {

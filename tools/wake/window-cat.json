@@ -1,0 +1,6 @@
+{"layers": [
+ {"name": "stars", "animation": "twinkle", "points": [[518, 250], [588, 346], [260, 484], [352, 548]]},
+ {"name": "moon", "animation": "glow", "points": [[320, 292]]},
+ {"name": "steam", "animation": "drift", "points": [[328, 776], [304, 818]]},
+ {"name": "cat", "animation": "breathe", "points": [[677, 872], [527, 764]], "withDetails": true, "exclude": [[500, 980]], "pivot": [640, 1010]}
+]}

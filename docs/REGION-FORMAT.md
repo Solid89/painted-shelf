@@ -35,9 +35,14 @@ detail counts as a tap on the parent. Details are listed after all numbered regi
 - `veil`: optional, only for mystery pages. Line-art-only until filled.
 
 ## Wake-up layers
-`wake.layers` lists named groups of regions, each with an `animation`
-(`sway`, `twinkle`, `drift`, `blink`, and so on), so each moving part is its own
-group of regions. The animation itself lives in the game, not the page file.
+`wake.layers` lists named groups of regions: `{ "name", "animation", "regions": [ids], "pivot": [x, y] }`.
+The animation itself lives in the game, not the page file. Built so far (web and Swift):
+`twinkle` (scale and rotate with a glow), `glow` (soft halo pulse), `drift` (rise and fade, for steam),
+`breathe` (slight stretch around `pivot`). A page with no layers gets sparkles on its regions. Every page also
+gets one soft light sweep. Reduce Motion (system setting, or the game's own) shows a still page instead.
+Region ids change on every re-trace, so layers are written by `tools/wake.py` from a point list in
+`tools/wake/<page>.json` (`trace_all.sh` runs it after tracing). Only Window Cat has layers so far.
+Not built: `blink` and a tail `swish` for Window Cat need the eyelids and tail as their own shapes.
 
 ## Rules for a valid page
 1. Every numbered region is closed and has a label point inside it. A number only exists where

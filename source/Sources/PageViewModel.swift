@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// One page being played in Guided mode: fills, taps, Glide, zoom and saved progress.
 /// The web check version in viewer/slice.html follows the same rules and was tested there.
@@ -25,6 +28,10 @@ final class PageViewModel: ObservableObject {
     @Published var selectedHex: String = "#ffffff"
     @Published var signedDate: Date?             // Cozy: set when Signed & Shelved plays
     @Published var showSigned = false
+    @Published var waking = false                // Guided finish: the wake-up is playing
+    private(set) var wakeStart = Date()
+    let wakeEffects: [String: (animation: String, delay: Double, pivot: CGPoint?)]
+    let sparkles: [CGPoint]                      // pages with no wake layers get sparkles on their regions
 
     private(set) var viewSize: CGSize = .zero
     private(set) var fit: CGFloat = 1            // stage points per drawing unit at zoom 1
@@ -53,6 +60,19 @@ final class PageViewModel: ObservableObject {
         self.pageZoom = max(CGFloat(page.zoom ?? 1), 1)
         self.pageW = CGFloat(page.size[0])
         self.pageH = CGFloat(page.size[1])
+
+        var effects: [String: (animation: String, delay: Double, pivot: CGPoint?)] = [:]
+        for layer in page.wake?.layers ?? [] {
+            let pivot = layer.pivot.map { CGPoint(x: $0[0], y: $0[1]) }
+            for (i, id) in layer.regions.enumerated() {
+                effects[id] = (layer.animation, Double(i) * 0.37, pivot)
+            }
+        }
+        self.wakeEffects = effects
+        self.sparkles = effects.isEmpty
+            ? nums.enumerated().filter { $0.offset % 2 == 0 }.prefix(14).compactMap { $0.element.label }
+                .map { CGPoint(x: $0[0], y: $0[1]) }
+            : []
 
         let saved = ProgressStore.load(pageID: page.id, mode: mode.rawValue)
         self.selected = saved.selected ?? page.palette.first?.n ?? 1   // first color pre-selected
@@ -242,6 +262,16 @@ final class PageViewModel: ObservableObject {
         }
     }
 
+    /// Wake-up: plays when a Guided page is finished, unless Reduce Motion is on.
+    private func startWake() {
+        #if canImport(UIKit)
+        if UIAccessibility.isReduceMotionEnabled { return }
+        #endif
+        if ProgressStore.reduceMotion { return }
+        wakeStart = Date()
+        waking = true
+    }
+
     private func paintCozy(_ region: Region) {
         colors[region.id] = selectedHex
         filled.insert(region.id)
@@ -272,6 +302,7 @@ final class PageViewModel: ObservableObject {
         if remainingCount == 0 {
             complete = true
             ProgressStore.markFinished(pageID: page.id)
+            startWake()
         } else {
             glideIfNeeded()
         }

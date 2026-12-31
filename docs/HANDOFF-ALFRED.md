@@ -14,7 +14,8 @@ unlock in order, and the page screen (Guided mode): palette at the bottom, Glide
 (toggle in the top bar), fixed-size numbers, a wrong color pulses the number, progress saved.
 First launch goes straight into Window Cat; the shelf appears after it is finished.
 Cozy mode (free color, any region, repaint freely, no numbers) opens after the first page is finished; finishing a Cozy page plays "Signed & Shelved" (gold frame draws itself, ribbon, plate with name and date). Cozy never unlocks pages or fills spines.
-Not built yet: the wake-up animation, sound, settings, daily, shop.
+Finishing a Guided page plays the wake-up (Window Cat: stars twinkle, moon glows, steam drifts, cat breathes; other pages: sparkles and a light sweep). It is skipped when iOS Reduce Motion is on.
+Not built yet: sound, settings, daily, shop.
 
 The same rules run and are tested in a browser: `viewer/slice.html` (serve the repo root
 with `python3 -m http.server` and open `/viewer/slice.html`).
@@ -32,7 +33,7 @@ with `python3 -m http.server` and open `/viewer/slice.html`).
 
 ## What a good run looks like
 - Title screen for about 2 seconds (or tap), then Window Cat with numbers and a palette.
-- Fill every region. "Page complete" appears; the button goes to the shelf.
+- Fill every region. The wake-up plays and a "Page complete" card appears at the bottom; its button goes to the shelf.
 - On the shelf, Cozy Cottage's spine is 10% filled. Tap it: ten tiles, Window Cat checked,
   Teapot & Cups open, the rest locked.
 - Relaunch: it goes straight to the shelf.

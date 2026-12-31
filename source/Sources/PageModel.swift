@@ -23,7 +23,9 @@ struct Region: Codable, Identifiable {
 
 struct WakeLayer: Codable {
     let name: String
-    let animation: String
+    let animation: String      // twinkle, glow, drift, breathe
+    let regions: [String]      // region ids that move
+    let pivot: [Double]?       // optional [x, y] the layer scales around (breathe)
 }
 
 struct Wake: Codable {

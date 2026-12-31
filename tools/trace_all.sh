@@ -18,3 +18,4 @@ t giraffe-at-the-acacia "Giraffe at the Acacia" quick safari-sunset normal 7
 t zebra-foal "Zebra Foal" quick safari-sunset normal 7
 t protea-bloom "Protea Bloom" quick safari-sunset normal 7
 t elephant-waterhole "Elephant Waterhole" medium safari-sunset normal 10
+$PY tools/wake.py pages/window-cat.json tools/wake/window-cat.json

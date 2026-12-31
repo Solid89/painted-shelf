@@ -57,7 +57,9 @@ struct PageView: View {
     private var stage: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                Canvas { context, _ in drawPage(context) }
+                TimelineView(.animation(paused: !vm.waking)) { timeline in
+                    Canvas { context, _ in drawPage(context, time: timeline.date.timeIntervalSinceReferenceDate) }
+                }
                 ForEach(vm.visibleNumbers()) { r in numberLabel(r) }
                 if vm.complete { completeOverlay }
                 if vm.showSigned { SignedShelvedView(title: vm.page.title, date: vm.signedDate ?? Date(), onDone: onFinish) }
@@ -82,7 +84,7 @@ struct PageView: View {
         }
     }
 
-    private func drawPage(_ context: GraphicsContext) {
+    private func drawPage(_ context: GraphicsContext, time: Double) {
         var c = context
         c.translateBy(x: vm.offset.width, y: vm.offset.height)
         c.scaleBy(x: vm.scale, y: vm.scale)
@@ -91,10 +93,68 @@ struct PageView: View {
         for r in vm.page.regions {
             guard let path = vm.paths[r.id], let box = vm.bounds[r.id], box.intersects(view) else { continue }
             let color = vm.filled.contains(r.id) ? vm.fillColor(for: r) : Color(white: 0.96)   // Cozy: fillColor reads the player's colors
-            c.fill(path, with: .color(color), style: FillStyle(eoFill: true))
+            if vm.waking, let fx = vm.wakeEffects[r.id] {
+                var rc = c
+                applyWake(&rc, fx, box, time)
+                rc.fill(path, with: .color(color), style: FillStyle(eoFill: true))
+            } else {
+                c.fill(path, with: .color(color), style: FillStyle(eoFill: true))
+            }
         }
         if let lines = vm.linePath {
             c.fill(lines, with: .color(ink), style: FillStyle(eoFill: true))
+        }
+        if vm.waking { drawSparklesAndSweep(&c, time) }
+    }
+
+    /// The wake-up effects. The page file only names which regions move; the motion lives here.
+    private func applyWake(_ c: inout GraphicsContext, _ fx: (animation: String, delay: Double, pivot: CGPoint?),
+                           _ box: CGRect, _ time: Double) {
+        let t = time + fx.delay
+        let center = fx.pivot ?? CGPoint(x: box.midX, y: box.midY)
+        func about(_ p: CGPoint, _ f: (inout GraphicsContext) -> Void) {
+            c.translateBy(x: p.x, y: p.y); f(&c); c.translateBy(x: -p.x, y: -p.y)
+        }
+        switch fx.animation {
+        case "twinkle":
+            let ph = 0.5 + 0.5 * sin(2 * .pi * t / 1.7)
+            about(center) { $0.rotate(by: .degrees(12 * ph)); $0.scaleBy(x: 1 + 0.35 * ph, y: 1 + 0.35 * ph) }
+        case "glow":
+            let ph = 0.5 + 0.5 * sin(2 * .pi * t / 2.6)
+            c.addFilter(.shadow(color: Color(red: 1, green: 0.95, blue: 0.77).opacity(ph), radius: 22, x: 0, y: 0))
+        case "drift":
+            let u = (t / 3.2).truncatingRemainder(dividingBy: 1)
+            c.translateBy(x: 0, y: 8 - 34 * u)
+            c.opacity = u < 0.5 ? 0.25 + 1.5 * u : 1 - 1.8 * (u - 0.5)
+        case "breathe":
+            let ph = 0.5 + 0.5 * sin(2 * .pi * t / 3.4)
+            about(center) { $0.scaleBy(x: 1 + 0.006 * ph, y: 1 + 0.016 * ph) }
+        default: break
+        }
+    }
+
+    private func drawSparklesAndSweep(_ c: inout GraphicsContext, _ time: Double) {
+        for (i, p) in vm.sparkles.enumerated() {
+            let ph = 0.5 + 0.5 * sin(2 * .pi * (time + Double(i) * 0.29) / 2.2)
+            let r = vm.pageW * 0.012 * (0.4 + 1.1 * ph)
+            var star = Path()
+            for k in 0..<8 {
+                let a = Double(k) * .pi / 4 - .pi / 2
+                let rad = k % 2 == 0 ? r * 2 : r * 0.5
+                let pt = CGPoint(x: p.x + CGFloat(cos(a)) * rad, y: p.y + CGFloat(sin(a)) * rad)
+                if k == 0 { star.move(to: pt) } else { star.addLine(to: pt) }
+            }
+            star.closeSubpath()
+            c.fill(star, with: .color(Color(red: 1, green: 0.96, blue: 0.82).opacity(ph)))
+        }
+        let u = min(max(time - vm.wakeStart.timeIntervalSinceReferenceDate, 0) / 2.6, 1)    // one soft light sweep
+        if u < 1 {
+            var sc = c
+            sc.blendMode = .softLight
+            let x = (CGFloat(u) * 2.4 - 1.2) * vm.pageW
+            sc.fill(Path(CGRect(x: x, y: 0, width: vm.pageW, height: vm.pageH)),
+                    with: .linearGradient(Gradient(colors: [.white.opacity(0), .white.opacity(0.85 * (1 - u)), .white.opacity(0)]),
+                                          startPoint: CGPoint(x: x, y: 0), endPoint: CGPoint(x: x + vm.pageW, y: 0)))
         }
     }
 
@@ -108,18 +168,22 @@ struct PageView: View {
             .allowsHitTesting(false)
     }
 
+    /// Sits at the bottom so the wake-up stays visible above it.
     private var completeOverlay: some View {
-        ZStack {
-            Color.black.opacity(0.6)
+        VStack {
+            Spacer()
             VStack(spacing: 8) {
-                Text("Page complete").font(.title2.bold())
-                Text("The wake-up animation comes later.").font(.footnote)
+                Text("Page complete").font(.headline)
                 Button { onFinish() } label: {
                     Text("Back to the shelf").padding(.horizontal, 16).frame(minHeight: 44)
                         .background(Color(red: 0.29, green: 0.25, blue: 0.53)).cornerRadius(8)
                 }
             }
             .foregroundColor(.white)
+            .padding(12)
+            .background(Color(white: 0.11).opacity(0.9))
+            .cornerRadius(12)
+            .padding(.bottom, 24)
         }
     }
 

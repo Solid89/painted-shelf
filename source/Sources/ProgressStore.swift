@@ -57,6 +57,12 @@ enum ProgressStore {
         return now
     }
 
+    /// Reduce motion (Settings, later): a still, finished page instead of the wake-up.
+    static var reduceMotion: Bool {
+        get { defaults.bool(forKey: "ps.reduceMotion") }
+        set { defaults.set(newValue, forKey: "ps.reduceMotion") }
+    }
+
     static var hasLaunched: Bool {
         get { defaults.bool(forKey: "ps.launched") }
         set { defaults.set(newValue, forKey: "ps.launched") }
