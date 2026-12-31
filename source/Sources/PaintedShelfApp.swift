@@ -6,7 +6,10 @@ struct PaintedShelfApp: App {
 
     init() {
         CloudSync.shared.start()
-        Task { @MainActor in GameCenterReporter.shared.start() }
+        Task { @MainActor in
+            GameCenterReporter.shared.start()
+            Store.shared.start()
+        }
     }
 
     var body: some Scene {

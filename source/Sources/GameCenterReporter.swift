@@ -1,5 +1,8 @@
 import Foundation
 import GameKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Game Center IDs. Keep in step with docs/GAME-CENTER.md (19 achievements, 1 leaderboard).
 enum GameCenterIDs {
@@ -22,6 +25,9 @@ final class GameCenterReporter {
     private let defaults = UserDefaults.standard
     private var authenticated = false
     private var started = false
+    private var signInController: UIViewController?
+
+    var isSignedIn: Bool { authenticated }
 
     struct Values {
         var leaderboard: Int
@@ -31,11 +37,12 @@ final class GameCenterReporter {
     func start() {
         guard !started else { return }
         started = true
-        GKLocalPlayer.local.authenticateHandler = { [weak self] _, _ in
-            // The view controller iOS offers for signing in is deliberately not presented: Game Center never
-            // blocks or interrupts play (rule 2). Players sign in through iOS Settings.
+        GKLocalPlayer.local.authenticateHandler = { [weak self] vc, _ in
+            // The sign-in screen iOS offers is NOT shown automatically: Game Center never interrupts play (rule 2).
+            // It is kept, and shown only when the player taps "Sign in to Game Center" in Settings (Kelly, Dec 31).
             Task { @MainActor in
                 guard let self else { return }
+                self.signInController = vc
                 self.authenticated = GKLocalPlayer.local.isAuthenticated
                 if self.authenticated { self.update() }       // first sign-in also backfills (rule 7)
             }
@@ -43,6 +50,18 @@ final class GameCenterReporter {
         NotificationCenter.default.addObserver(forName: .psSynced, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.update() }
         }
+    }
+
+    /// Settings button. Shows the iOS sign-in screen if iOS offered one; otherwise says where to sign in.
+    /// Returns false when there was nothing to show.
+    func presentSignIn() -> Bool {
+        guard let vc = signInController,
+              let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController
+        else { return false }
+        var top = root
+        while let next = top.presentedViewController { top = next }
+        top.present(vc, animated: true)
+        return true
     }
 
     static func compute(worlds: [[String?]], finished: [String], signed: [String: Double]) -> Values {

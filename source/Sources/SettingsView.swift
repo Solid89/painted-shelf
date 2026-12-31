@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var remindersDenied = false
     @State private var replayed = false
     @State private var icloud = ProgressStore.icloudOn
+    @State private var gcNote: String?
+    @ObservedObject private var store = Store.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,6 +52,27 @@ struct SettingsView: View {
                         ProgressStore.icloudOn = on
                         if on { CloudSync.shared.syncNow() }
                     }
+                if !GameCenterReporter.shared.isSignedIn {
+                    Button {
+                        gcNote = GameCenterReporter.shared.presentSignIn() ? nil : "Sign in to Game Center in iOS Settings, then come back."
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sign in to Game Center").bold()
+                            Text(gcNote ?? "Optional. Share achievements and the Pages Finished leaderboard.").font(.footnote).opacity(0.7)
+                        }
+                        .frame(minHeight: 44, alignment: .leading)
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                Button { Task { await store.restore() } } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Restore Purchases").bold()
+                        Text(store.message ?? "Get back anything you bought with this Apple ID.").font(.footnote).opacity(0.7)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+                .disabled(store.busy)
+                .listRowBackground(Color.clear)
                 Button { ProgressStore.replayTutorial(); replayed = true } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Replay tutorial").bold()
