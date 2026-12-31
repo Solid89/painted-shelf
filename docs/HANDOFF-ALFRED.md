@@ -15,7 +15,8 @@ unlock in order, and the page screen (Guided mode): palette at the bottom, Glide
 First launch goes straight into Window Cat; the shelf appears after it is finished.
 Cozy mode (free color, any region, repaint freely, no numbers) opens after the first page is finished; finishing a Cozy page plays "Signed & Shelved" (gold frame draws itself, ribbon, plate with name and date). Cozy never unlocks pages or fills spines.
 Finishing a Guided page plays the wake-up (Window Cat: stars twinkle, moon glows, steam drifts, cat breathes; other pages: sparkles and a light sweep). It is skipped when iOS Reduce Motion is on.
-Not built yet: sound, settings, daily, shop.
+Settings (gear on the shelf): Glide, Reduce motion, Music and Sound effects (saved, no audio yet), Reminders (one local notification at most, 6 pm the day after the player last opened the app; iOS asks permission when the toggle goes on; no capability needed).
+Not built yet: audio, daily, shop, iCloud, Game Center, StoreKit.
 
 The same rules run and are tested in a browser: `viewer/slice.html` (serve the repo root
 with `python3 -m http.server` and open `/viewer/slice.html`).
@@ -58,4 +59,6 @@ If you fix a compile error yourself, say which file and what you changed so Clau
 - `ProgressStore.swift`: saved progress, finished pages, Glide setting.
 - `Catalog.swift`: the eight books and their page slots, unlock order.
 - `ShelfViews.swift`: title screen, spines, shelf home, book screen.
+- `SettingsView.swift`: the settings screen.
+- `Notifier.swift`: the opt-in reminder.
 - `PaintedShelfApp.swift`: the app entry and screen flow.

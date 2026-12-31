@@ -36,6 +36,10 @@
   #title h1 { font-size: 40px; margin: 0; text-shadow: 0 2px 8px #000; }
   #title p { margin: 4px 0 18px; color: #f3dfb8; text-shadow: 0 1px 4px #000; }
   #title small { color: #d9cdb4; }
+  #settings { background: radial-gradient(#3a2a1e, #1d1510); overflow-y: auto; padding: 14px; }
+  .setrow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid #4a3a2e; }
+  .setrow .txt { flex: 1; } .setrow small { display: block; color: #c9bca6; }
+  .setrow button { min-width: 64px; } .setrow[aria-disabled=true] { opacity: .5; }
   #shelf, #book { background: radial-gradient(#3a2a1e, #1d1510); overflow-y: auto; padding: 14px 14px 24px; }
   .bar { display: flex; align-items: center; gap: 8px; }
   .bar h2 { margin: 0; flex: 1; font-size: 18px; }
@@ -85,7 +89,8 @@
 </head>
 <body>
 <div id="title" class="screen"><h1>Painted Shelf</h1><p>Painting &amp; Coloring Worlds</p><small>Tap to begin</small></div>
-<div id="shelf" class="screen"><div class="bar"><h2>Pigment Hollow</h2></div><div id="rows"></div><div id="toast"></div></div>
+<div id="shelf" class="screen"><div class="bar"><h2>Pigment Hollow</h2><button id="gear" aria-label="Settings">⚙</button></div><div id="rows"></div><div id="toast"></div></div>
+<div id="settings" class="screen"><div class="bar"><button id="setback">‹ Shelf</button><h2>Settings</h2></div><div id="setrows"></div></div>
 <div id="book" class="screen"><div class="bar"><button id="bookback">‹ Shelf</button><h2 id="booktitle"></h2></div><div class="tiles" id="tiles"></div></div>
 <div id="game" class="screen">
 <header>
@@ -182,6 +187,28 @@ function showBook(w) {
   show('book');
 }
 $('bookback').onclick = showShelf;
+// Settings. Everything saves at once and is read from the same keys the game uses.
+const SETTINGS = [
+  { key: 'ps.glide', def: true, name: 'Glide', note: 'The page zooms to the next spot to color. Guided only.', apply: v => { glideOn = v; $('glide').classList.toggle('on', v); } },
+  { key: 'ps.reduceMotion', def: false, name: 'Reduce motion', note: 'A finished page stays still instead of waking up.' },
+  { key: 'ps.music', def: true, name: 'Music', note: 'There is no music yet. This is saved for when there is.' },
+  { key: 'ps.sound', def: true, name: 'Sound effects', note: 'There are no sounds yet. This is saved for when there are.' },
+  { key: 'ps.reminders', def: false, name: 'Reminders', note: 'One gentle reminder after a day away, at most. Works in the iPhone app only.', disabled: true },
+];
+function showSettings() {
+  const rows = $('setrows'); rows.replaceChildren();
+  for (const o of SETTINGS) {
+    const on = store.get(o.key, o.def), r = document.createElement('div'); r.className = 'setrow'; r.dataset.key = o.key;
+    if (o.disabled) r.setAttribute('aria-disabled', 'true');
+    r.innerHTML = `<div class="txt"><b>${o.name}</b><small>${o.note}</small></div>`;
+    const b = document.createElement('button'); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on); b.textContent = on ? 'On' : 'Off';
+    b.className = on ? 'on' : ''; b.disabled = !!o.disabled;
+    b.onclick = () => { const v = !store.get(o.key, o.def); store.set(o.key, v); if (o.apply) o.apply(v); showSettings(); };
+    r.appendChild(b); rows.appendChild(r);
+  }
+  show('settings');
+}
+$('gear').onclick = showSettings; $('setback').onclick = showShelf;
 $('back').onclick = () => curWorld ? showBook(curWorld) : showShelf();
 
 const isSigned = id => !!store.get(`ps.signed.cozy.${id}`, null);

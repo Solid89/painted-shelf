@@ -57,6 +57,23 @@ enum ProgressStore {
         return now
     }
 
+    // Settings. Music and sound are saved now and used when there is audio.
+    static var musicOn: Bool {
+        get { (defaults.object(forKey: "ps.music") as? Bool) ?? true }
+        set { defaults.set(newValue, forKey: "ps.music") }
+    }
+
+    static var soundOn: Bool {
+        get { (defaults.object(forKey: "ps.sound") as? Bool) ?? true }
+        set { defaults.set(newValue, forKey: "ps.sound") }
+    }
+
+    /// Opt-in. Off until the player turns it on and iOS says yes.
+    static var remindersOn: Bool {
+        get { defaults.bool(forKey: "ps.reminders") }
+        set { defaults.set(newValue, forKey: "ps.reminders") }
+    }
+
     /// Reduce motion (Settings, later): a still, finished page instead of the wake-up.
     static var reduceMotion: Bool {
         get { defaults.bool(forKey: "ps.reduceMotion") }

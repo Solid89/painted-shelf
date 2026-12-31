@@ -1,0 +1,60 @@
+import SwiftUI
+
+/// Settings. Everything saves at once. Rows are at least 44 pt tall.
+struct SettingsView: View {
+    var onBack: () -> Void
+
+    @State private var glide = ProgressStore.glideOn
+    @State private var reduceMotion = ProgressStore.reduceMotion
+    @State private var music = ProgressStore.musicOn
+    @State private var sound = ProgressStore.soundOn
+    @State private var reminders = ProgressStore.remindersOn
+    @State private var remindersDenied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Button { onBack() } label: { Text("‹ Shelf").padding(.horizontal, 10).frame(minHeight: 44) }
+                Text("Settings").font(.headline)
+            }
+            .foregroundColor(.white)
+            .padding(.horizontal, 14)
+
+            List {
+                row("Glide", "The page zooms to the next spot to color. Guided only.", $glide)
+                    .onChange(of: glide) { ProgressStore.glideOn = $0 }
+                row("Reduce motion", "A finished page stays still instead of waking up.", $reduceMotion)
+                    .onChange(of: reduceMotion) { ProgressStore.reduceMotion = $0 }
+                row("Music", "There is no music yet. This is saved for when there is.", $music)
+                    .onChange(of: music) { ProgressStore.musicOn = $0 }
+                row("Sound effects", "There are no sounds yet. This is saved for when there are.", $sound)
+                    .onChange(of: sound) { ProgressStore.soundOn = $0 }
+                row("Reminders", remindersDenied
+                        ? "Notifications are off for this app in iOS Settings."
+                        : "One gentle reminder after a day away, at most.",
+                    Binding(get: { reminders }, set: { newValue in
+                        reminders = newValue
+                        Notifier.setEnabled(newValue) { granted in
+                            reminders = granted
+                            remindersDenied = newValue && !granted
+                        }
+                    }))
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+        }
+        .background(Color(red: 0.14, green: 0.10, blue: 0.07).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+
+    private func row(_ title: String, _ note: String, _ value: Binding<Bool>) -> some View {
+        Toggle(isOn: value) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).bold()
+                Text(note).font(.footnote).opacity(0.7)
+            }
+        }
+        .frame(minHeight: 56)
+        .listRowBackground(Color.clear)
+    }
+}

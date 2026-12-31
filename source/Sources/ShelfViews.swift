@@ -70,12 +70,21 @@ struct SpineView: View {
 struct ShelfView: View {
     let catalog: Catalog
     var onOpen: (Catalog.World) -> Void
+    var onSettings: () -> Void = {}
     @State private var toast = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Pigment Hollow").font(.title2.bold()).foregroundColor(.white).padding(.bottom, 4)
+                HStack {
+                    Text("Pigment Hollow").font(.title2.bold()).foregroundColor(.white)
+                    Spacer()
+                    Button { onSettings() } label: {
+                        Image(systemName: "gearshape").font(.title3).foregroundColor(.white).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Settings")
+                }
+                .padding(.bottom, 4)
                 ForEach(0..<2, id: \.self) { row in
                     HStack(alignment: .bottom, spacing: 10) {
                         ForEach(Array(catalog.worlds.dropFirst(row * 4).prefix(4))) { w in
