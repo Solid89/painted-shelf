@@ -3,7 +3,7 @@
 # Needs: numpy pillow scipy opencv-python-headless (see tools/trace.py).
 PY=${PY:-python3}
 t() { f=$1; title=$2; tier=$3; world=$4; kind=$5; colors=$6; shift 6
-      $PY tools/trace.py art/$f.jpg pages/$f.json --id $f --title "$title" --tier $tier --world $world --kind $kind --colors $colors "$@" | tail -1; }
+      $PY tools/trace.py art/$f.jpg pages/$f.json --id $f --title "$title" --tier $tier --world $world --kind $kind --colors $colors "$@" | tail -2; }
 t window-cat "Window Cat" quick cozy-cottage normal 7 --keep 320,292
 t teapot-and-cups "Teapot & Cups" quick cozy-cottage normal 7
 t garden-gate "Garden Gate" quick cozy-cottage normal 7

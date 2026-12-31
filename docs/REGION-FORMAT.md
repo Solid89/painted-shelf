@@ -77,3 +77,13 @@ the Window Cat moon).
   - Cozy: a tap on a `paint` detail colors only that detail. A tap on any other detail colors its parent. A detail
     without its own color follows its parent's color.
   - Guided: unchanged. Details still fill with their own color when their parent is filled correctly.
+
+## Automatic check after every trace (Dec 31)
+
+`tools/trace.py` now plays the page it just traced (every numbered region in its right color, every detail in its
+own, outline on top) and compares it with the art. It writes `checks/<id>.jpg` (original | played | difference) and
+prints the mean difference per channel, the share of clearly different pixels, and the three most different areas.
+It says `CHECK THE PICTURE` when the mean is over 10/255 or over 8% of pixels differ. `tools/compare.py` does the
+same on its own: `compare.py pages/x.json art/x.jpg checks/x.jpg`. Skip it with `--no-check`.
+The score mostly measures outline position and lost small detail (stripes, folds, grain). It does not judge taste,
+so always look at the picture.

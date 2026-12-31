@@ -58,6 +58,7 @@ def main():
                     help="drawing-space point inside a region that must keep its own number (e.g. the moon)")
     ap.add_argument("--ref-width-pt", type=float, default=None, help="override: page width in pt (390 x zoom)")
     ap.add_argument("--ink", type=int, default=55)
+    ap.add_argument("--no-check", action="store_true", help="skip the played-vs-original comparison")
     a = ap.parse_args()
     t0 = time.time()
 
@@ -277,6 +278,15 @@ def main():
           f"smallest numbered side {min(sm):.0f} pt; zoom {zoom:g}x; numbers under a detail before fix {covered_before}, "
           f"tightest number clearance {min(clearance):.0f} pt radius, {sum(1 for c in clearance if c < 9)} of {len(clearance)} under the 9 pt a 17 pt digit needs; kept-numbered points ok: {keep_ok}; file {len(json.dumps(page))//1024} KB; "
           f"{time.time()-t0:.1f}s to trace")
+
+    if not a.no_check:                              # play the page perfectly and compare it with the art
+        import os, sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from compare import compare
+        os.makedirs("checks", exist_ok=True)
+        r = compare(a.out, a.src, f"checks/{a.id}.jpg")
+        print(f"check {a.id}: played vs original: mean difference {r['mean']:.1f}/255, {r['pct']:.1f}% of pixels clearly "
+              f"different; most different: {r['where']}; {r['flag']}  (picture: checks/{a.id}.jpg)")
 
 
 if __name__ == "__main__":
