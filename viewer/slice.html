@@ -206,6 +206,11 @@ function showSettings() {
     b.onclick = () => { const v = !store.get(o.key, o.def); store.set(o.key, v); if (o.apply) o.apply(v); showSettings(); };
     r.appendChild(b); rows.appendChild(r);
   }
+  for (const [label, href] of [['Privacy Policy', '../site/privacy.html'], ['Support', '../site/support.html']]) {
+    const r = document.createElement('div'); r.className = 'setrow';
+    r.innerHTML = `<div class="txt"><a href="${href}" target="_blank" rel="noopener" style="display:block;min-height:44px;line-height:44px;color:inherit"><b>${label}</b></a></div>`;
+    rows.appendChild(r);
+  }
   show('settings');
 }
 $('gear').onclick = showSettings; $('setback').onclick = showShelf;

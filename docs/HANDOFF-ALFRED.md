@@ -61,4 +61,5 @@ If you fix a compile error yourself, say which file and what you changed so Clau
 - `ShelfViews.swift`: title screen, spines, shelf home, book screen.
 - `SettingsView.swift`: the settings screen.
 - `Notifier.swift`: the opt-in reminder.
+- Settings also links to the Privacy and Support pages (`site/`, address in `AppLinks`, not live until the site is published).
 - `PaintedShelfApp.swift`: the app entry and screen flow.

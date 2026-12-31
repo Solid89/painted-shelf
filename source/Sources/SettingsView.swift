@@ -39,6 +39,10 @@ struct SettingsView: View {
                             remindersDenied = newValue && !granted
                         }
                     }))
+                Link(destination: AppLinks.privacy) { Text("Privacy Policy").bold().frame(minHeight: 44) }
+                    .listRowBackground(Color.clear)
+                Link(destination: AppLinks.support) { Text("Support").bold().frame(minHeight: 44) }
+                    .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -57,4 +61,13 @@ struct SettingsView: View {
         .frame(minHeight: 56)
         .listRowBackground(Color.clear)
     }
+}
+
+/// Where the Privacy and Support pages live (site/ in the repo). ASSUMED address: it works only once the site is
+/// published (for example with GitHub Pages) and must be replaced if it is hosted elsewhere. The same two URLs
+/// go into App Store Connect.
+enum AppLinks {
+    static let base = "https://solid89.github.io/painted-shelf/site/"
+    static let privacy = URL(string: base + "privacy.html")!
+    static let support = URL(string: base + "support.html")!
 }
