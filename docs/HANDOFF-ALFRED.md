@@ -13,7 +13,8 @@ spines that fill with color as Guided pages finish, a book screen with ten page 
 unlock in order, and the page screen (Guided mode): palette at the bottom, Glide zoom
 (toggle in the top bar), fixed-size numbers, a wrong color pulses the number, progress saved.
 First launch goes straight into Window Cat; the shelf appears after it is finished.
-Not built yet: Cozy, Signed & Shelved, the wake-up animation, settings, sound, daily, shop.
+Cozy mode (free color, any region, repaint freely, no numbers) opens after the first page is finished; finishing a Cozy page plays "Signed & Shelved" (gold frame draws itself, ribbon, plate with name and date). Cozy never unlocks pages or fills spines.
+Not built yet: the wake-up animation, sound, settings, daily, shop.
 
 The same rules run and are tested in a browser: `viewer/slice.html` (serve the repo root
 with `python3 -m http.server` and open `/viewer/slice.html`).
@@ -35,6 +36,7 @@ with `python3 -m http.server` and open `/viewer/slice.html`).
 - On the shelf, Cozy Cottage's spine is 10% filled. Tap it: ten tiles, Window Cat checked,
   Teapot & Cups open, the rest locked.
 - Relaunch: it goes straight to the shelf.
+- Tap Window Cat's tile: choose Guided or Cozy. Cozy starts blank with 24 round color swatches; color every region and the Signed & Shelved frame plays.
 
 ## What to send back (in #painted-shelf)
 - Every compile error, copied exactly, with file and line.

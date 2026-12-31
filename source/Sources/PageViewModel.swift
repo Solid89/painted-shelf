@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class PageViewModel: ObservableObject {
     let page: PageData
+    let mode: PlayMode
     let paths: [String: Path]          // region paths in drawing units
     let bounds: [String: CGRect]
     let linePath: Path?
@@ -19,7 +20,11 @@ final class PageViewModel: ObservableObject {
     @Published var zoom: CGFloat = 1             // 1 = whole page fits the stage
     @Published var offset: CGSize = .zero        // stage points
     @Published var glideOn: Bool
-    @Published var complete = false
+    @Published var complete = false              // Guided: the page woke up
+    @Published var colors: [String: String] = [:]   // Cozy: region id -> hex the player chose
+    @Published var selectedHex: String = "#ffffff"
+    @Published var signedDate: Date?             // Cozy: set when Signed & Shelved plays
+    @Published var showSigned = false
 
     private(set) var viewSize: CGSize = .zero
     private(set) var fit: CGFloat = 1            // stage points per drawing unit at zoom 1
@@ -30,8 +35,9 @@ final class PageViewModel: ObservableObject {
     var scale: CGFloat { fit * zoom }
     var numbersVisible: Bool { zoom >= pageZoom - 0.01 }
 
-    init(page: PageData) {
+    init(page: PageData, mode: PlayMode = .guided) {
         self.page = page
+        self.mode = mode
         var map: [String: Path] = [:]
         var boxes: [String: CGRect] = [:]
         for r in page.regions {
@@ -48,15 +54,18 @@ final class PageViewModel: ObservableObject {
         self.pageW = CGFloat(page.size[0])
         self.pageH = CGFloat(page.size[1])
 
-        let saved = ProgressStore.load(pageID: page.id)
+        let saved = ProgressStore.load(pageID: page.id, mode: mode.rawValue)
         self.selected = saved.selected ?? page.palette.first?.n ?? 1   // first color pre-selected
+        self.selectedHex = saved.selectedHex ?? page.palette.first?.hex ?? "#ffffff"
         self.glideOn = ProgressStore.glideOn
-        var done = Set(saved.filled)
+        var done = Set(mode == .cozy ? Array((saved.colors ?? [:]).keys) : saved.filled)
         for d in page.regions {
             if let parent = d.auto, done.contains(parent) { done.insert(d.id) }
         }
         self.filled = done
-        self.complete = !nums.isEmpty && nums.allSatisfy { done.contains($0.id) }
+        if mode == .cozy { self.colors = saved.colors ?? [:] }
+        self.signedDate = ProgressStore.signedDate(pageID: page.id)
+        self.complete = mode == .guided && !nums.isEmpty && nums.allSatisfy { done.contains($0.id) }
     }
 
     // MARK: colors and counts
@@ -67,6 +76,7 @@ final class PageViewModel: ObservableObject {
     }
 
     func fillColor(for r: Region) -> Color {
+        if mode == .cozy, let hex = colors[r.auto ?? r.id] { return Color(hex: hex) }   // details take their parent's color
         if let hex = r.hex { return Color(hex: hex) }
         return color(for: r.n ?? 0)
     }
@@ -114,7 +124,7 @@ final class PageViewModel: ObservableObject {
 
     /// Numbers on screen right now: unfilled, inside the view, and only once zoomed in far enough.
     func visibleNumbers() -> [Region] {
-        guard numbersVisible else { return [] }
+        guard mode == .guided, numbersVisible else { return [] }
         let v = viewRect()
         return numbered.filter { r in
             guard !filled.contains(r.id), r.label != nil else { return false }
@@ -158,7 +168,7 @@ final class PageViewModel: ObservableObject {
     }
 
     func glideIfNeeded(force: Bool = false, animated: Bool = true) {
-        guard glideOn else { return }
+        guard glideOn, mode == .guided else { return }
         let c = remaining(for: selected)
         guard !c.isEmpty else { return }
         let v = viewRect()
@@ -215,6 +225,10 @@ final class PageViewModel: ObservableObject {
         }) else { return }
         // A tap on an auto-fill detail counts as a tap on its parent region.
         let region = hit.auto.flatMap { pid in page.regions.first(where: { $0.id == pid }) } ?? hit
+        if mode == .cozy {                       // any color, any region, repaint as often as you like
+            paintCozy(region)
+            return
+        }
         guard !filled.contains(region.id), let n = region.n else { return }
         if n == selected {
             fill(region)
@@ -225,6 +239,23 @@ final class PageViewModel: ObservableObject {
                 if pulseID == region.id { pulseID = nil }
             }
         }
+    }
+
+    private func paintCozy(_ region: Region) {
+        colors[region.id] = selectedHex
+        filled.insert(region.id)
+        for d in page.regions where d.auto == region.id { filled.insert(d.id) }
+        save()
+        // Signed & Shelved: a still, muted finish the first time every region has a color.
+        if signedDate == nil, remainingCount == 0 {
+            signedDate = ProgressStore.markSigned(pageID: page.id)
+            showSigned = true
+        }
+    }
+
+    func selectHex(_ hex: String) {
+        selectedHex = hex
+        save()
     }
 
     private func fill(_ region: Region) {
@@ -287,12 +318,18 @@ final class PageViewModel: ObservableObject {
     }
 
     private func save() {
+        if mode == .cozy {
+            ProgressStore.save(PageProgress(colors: colors, selectedHex: selectedHex), pageID: page.id, mode: mode.rawValue)
+            return
+        }
         let ids = numbered.filter { filled.contains($0.id) }.map { $0.id }
         ProgressStore.save(PageProgress(filled: ids, selected: selected), pageID: page.id)
     }
 
     func reset() {
         filled = []
+        colors = [:]
+        showSigned = false
         complete = false
         pulseID = nil
         selected = page.palette.first?.n ?? 1

@@ -33,12 +33,14 @@ struct PageView: View {
                 .font(.headline)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button { vm.toggleGlide() } label: {
-                Text("Glide")
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 44)
-                    .background(vm.glideOn ? Color(red: 0.29, green: 0.25, blue: 0.53) : Color(white: 0.2))
-                    .cornerRadius(8)
+            if vm.mode == .guided {
+                Button { vm.toggleGlide() } label: {
+                    Text("Glide")
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 44)
+                        .background(vm.glideOn ? Color(red: 0.29, green: 0.25, blue: 0.53) : Color(white: 0.2))
+                        .cornerRadius(8)
+                }
             }
             Button { vm.zoomBy(1 / 1.5) } label: { Text("−").frame(width: 44, height: 44) }
             Button { vm.zoomBy(1.5) } label: { Text("+").frame(width: 44, height: 44) }
@@ -58,6 +60,7 @@ struct PageView: View {
                 Canvas { context, _ in drawPage(context) }
                 ForEach(vm.visibleNumbers()) { r in numberLabel(r) }
                 if vm.complete { completeOverlay }
+                if vm.showSigned { SignedShelvedView(title: vm.page.title, date: vm.signedDate ?? Date(), onDone: onFinish) }
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .background(Color(red: 0.08, green: 0.07, blue: 0.10))
@@ -87,7 +90,7 @@ struct PageView: View {
         let view = vm.viewRect()
         for r in vm.page.regions {
             guard let path = vm.paths[r.id], let box = vm.bounds[r.id], box.intersects(view) else { continue }
-            let color = vm.filled.contains(r.id) ? vm.fillColor(for: r) : Color(white: 0.96)
+            let color = vm.filled.contains(r.id) ? vm.fillColor(for: r) : Color(white: 0.96)   // Cozy: fillColor reads the player's colors
             c.fill(path, with: .color(color), style: FillStyle(eoFill: true))
         }
         if let lines = vm.linePath {
@@ -122,7 +125,35 @@ struct PageView: View {
 
     // MARK: palette
 
+    /// Cozy palette: the page's colors plus a few extras, any color on any region.
+    private static let extraHex = ["#e63946", "#f4a261", "#e9c46a", "#2a9d8f", "#457b9d",
+                                   "#7b5ea7", "#f2a7c3", "#ffffff", "#8d6e63", "#333333"]
+
+    private var cozyPalette: some View {
+        let all = vm.page.palette.map { ($0.hex, $0.name) } + Self.extraHex.map { ($0, $0) }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Array(all.enumerated()), id: \.offset) { _, c in
+                    Button { vm.selectHex(c.0) } label: {
+                        Circle().fill(Color(hex: c.0))
+                            .frame(width: 52, height: 52)
+                            .overlay(Circle().stroke(vm.selectedHex == c.0 ? Color.white : Color.clear, lineWidth: 3))
+                    }
+                    .accessibilityLabel(c.1)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .frame(height: 76)
+    }
+
+    @ViewBuilder
     private var palette: some View {
+        if vm.mode == .cozy { cozyPalette } else { guidedPalette }
+    }
+
+    private var guidedPalette: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -149,6 +180,54 @@ struct PageView: View {
             .onChange(of: vm.selected) { n in
                 withAnimation { proxy.scrollTo(n, anchor: .center) }
             }
+        }
+    }
+}
+
+/// Cozy finish: a soft, still moment. A gold border draws itself, a ribbon appears, and a plate
+/// shows the page name and date. No wake-up, no unlock. (Chime comes with the sound step.)
+struct SignedShelvedView: View {
+    let title: String
+    let date: Date
+    var onDone: () -> Void
+    @State private var progress: CGFloat = 0
+    @State private var plateOpacity: Double = 0
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6)
+                .trim(from: 0, to: progress)
+                .stroke(Color(red: 0.91, green: 0.77, blue: 0.42), lineWidth: 6)
+                .padding(8)
+            VStack {
+                HStack {
+                    Spacer()
+                    Rectangle().fill(Color(red: 0.70, green: 0.23, blue: 0.28))
+                        .frame(width: 26, height: 90)
+                        .opacity(plateOpacity)
+                        .padding(.trailing, 34)
+                }
+                Spacer()
+                VStack(spacing: 6) {
+                    Text(title).font(.headline)
+                    Text("Signed & Shelved \u{00B7} \(date.formatted(date: .abbreviated, time: .omitted))").font(.footnote)
+                    Button { onDone() } label: {
+                        Text("Back to the book").padding(.horizontal, 16).frame(minHeight: 44)
+                            .background(Color(white: 0.2)).cornerRadius(8)
+                    }
+                }
+                .foregroundColor(.white)
+                .padding(14)
+                .background(Color(red: 0.23, green: 0.16, blue: 0.12).opacity(0.92))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(red: 0.91, green: 0.77, blue: 0.42), lineWidth: 2))
+                .cornerRadius(10)
+                .opacity(plateOpacity)
+                .padding(.bottom, 40)
+            }
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 2.2)) { progress = 1 }
+            withAnimation(.easeIn(duration: 0.9).delay(1.4)) { plateOpacity = 1 }
         }
     }
 }

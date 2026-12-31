@@ -5,6 +5,13 @@ import Foundation
 struct PageProgress: Codable {
     var filled: [String] = []
     var selected: Int? = nil
+    /// Cozy only: the color the player chose for each region (hex), and the last color picked.
+    var colors: [String: String]? = nil
+    var selectedHex: String? = nil
+}
+
+enum PlayMode: String {
+    case guided, cozy
 }
 
 /// Saves constantly and locally. iCloud sync will wrap this later (Kelly's standing ruling).
@@ -36,6 +43,18 @@ enum ProgressStore {
 
     static func markFinished(pageID: String, mode: String = "guided") {
         defaults.set(true, forKey: "ps.finished.\(mode).\(pageID)")
+    }
+
+    /// Cozy: the date a page was Signed & Shelved (first time only).
+    static func signedDate(pageID: String) -> Date? {
+        defaults.object(forKey: "ps.signed.cozy.\(pageID)") as? Date
+    }
+
+    static func markSigned(pageID: String) -> Date {
+        if let d = signedDate(pageID: pageID) { return d }
+        let now = Date()
+        defaults.set(now, forKey: "ps.signed.cozy.\(pageID)")
+        return now
     }
 
     static var hasLaunched: Bool {

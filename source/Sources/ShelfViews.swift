@@ -108,8 +108,10 @@ struct ShelfView: View {
 /// One book: ten page slots. Pages unlock in order.
 struct BookView: View {
     let world: Catalog.World
+    var cozyOpen: Bool                 // Cozy opens after the first wake-up
     var onBack: () -> Void
-    var onOpen: (String) -> Void
+    var onOpen: (String, PlayMode) -> Void
+    @State private var chosen: Catalog.Entry?
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -128,6 +130,14 @@ struct BookView: View {
         }
         .padding(14)
         .background(Color(red: 0.14, green: 0.10, blue: 0.07).ignoresSafeArea())
+        .confirmationDialog(chosen?.title ?? "", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+                            titleVisibility: .visible) {
+            if let e = chosen, let id = e.id {
+                Button("Guided (color by number)") { onOpen(id, .guided) }
+                Button("Cozy (free color)") { onOpen(id, .cozy) }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
     }
 
     private func tile(_ index: Int, _ entry: Catalog.Entry) -> some View {
@@ -135,13 +145,15 @@ struct BookView: View {
         let open = world.isUnlocked(index)
         let mark = finished ? "✓" : entry.id == nil ? "…" : open ? "▶" : "🔒"
         return Button {
-            if open, let id = entry.id { onOpen(id) }
+            guard open, let id = entry.id else { return }
+            if cozyOpen { chosen = entry } else { onOpen(id, .guided) }
         } label: {
             HStack(spacing: 10) {
                 Text(mark).font(.title3)
                 VStack(alignment: .leading) {
                     Text("\(index + 1). \(entry.title)").bold().multilineTextAlignment(.leading)
-                    Text(entry.id == nil ? "coming soon" : entry.tier).font(.footnote).opacity(0.7)
+                    Text(entry.id == nil ? "coming soon" : entry.tier + (ProgressStore.signedDate(pageID: entry.id ?? "") != nil ? " \u{00B7} signed" : ""))
+                        .font(.footnote).opacity(0.7)
                 }
                 Spacer(minLength: 0)
             }

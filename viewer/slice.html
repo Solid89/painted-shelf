@@ -50,6 +50,19 @@
   .tile b { display: block; } .tile small { color: #c9bca6; }
   .tile.done { background: #36482f; border-color: #6fa35a; }
   .tile.locked, .tile.soon { opacity: .5; }
+  #modes { position: fixed; inset: 0; display: none; place-items: center; background: #000b; z-index: 5; }
+  #modes.show { display: grid; }
+  #modes > div { background: #2c2834; border-radius: 14px; padding: 18px; display: grid; gap: 10px; min-width: 240px; text-align: center; }
+  #modes button { min-height: 52px; }
+  #signed { position: absolute; inset: 0; display: none; pointer-events: none; }
+  #signed.show { display: block; }
+  #signed svg { position: absolute; inset: 0; width: 100%; height: 100%; background: none; border-radius: 0; }
+  #signed .frame { fill: none; stroke: #e9c46a; stroke-width: 6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2.2s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  #signed .plate { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); background: #3a2a1ee6; border: 2px solid #e9c46a; border-radius: 10px; padding: 10px 18px; text-align: center; opacity: 0; animation: fade .9s 1.6s forwards; pointer-events: auto; }
+  #signed .plate b { display: block; font-size: 17px; } #signed .plate small { color: #e8d9bb; }
+  #signed .ribbon { position: absolute; top: 0; right: 9%; width: 26px; height: 15%; background: #b23a48; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); opacity: 0; animation: fade .9s 1.2s forwards; }
+  @keyframes fade { to { opacity: 1; } }
   #done { position: absolute; inset: 0; display: none; place-items: center; background: #000a; text-align: center; }
   #done.show { display: grid; }
   #info { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #b9b0c4; pointer-events: none; }
@@ -68,10 +81,13 @@
   <button id="reset" title="Start this page again">↺</button>
 </header>
 <div id="stage"><div id="world"></div><div id="info"></div>
+    <div id="signed"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="frame" pathLength="1" x="1.5" y="1.5" width="97" height="97" rx="2"/></svg><div class="ribbon"></div>
+    <div class="plate"><b id="plate-title"></b><small id="plate-date"></small><br><button id="signed-ok">Back to the book</button></div></div>
   <div id="done"><div><h2>Page complete</h2><p>(The wake-up animation comes later.)</p><button id="again">Back to the shelf</button></div></div>
 </div>
 <div id="palette"></div>
 </div>
+<div id="modes"><div><b id="modetitle"></b><button id="m-guided">Guided (color by number)</button><button id="m-cozy">Cozy (free color)</button><button id="m-cancel">Cancel</button></div></div>
 <script>
 const NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -80,6 +96,8 @@ const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+let mode = 'guided', colors = {}, selectedHex = null;
+const EXTRA = ['#e63946', '#f4a261', '#e9c46a', '#2a9d8f', '#457b9d', '#7b5ea7', '#f2a7c3', '#ffffff', '#8d6e63', '#333333'];
 let page, svg, filled, selected, zoom, tx, ty, fit, glideOn = store.get('ps.glide', true);
 const stage = $('stage'), world = $('world');
 const numbered = () => page.regions.filter(r => !r.auto);
@@ -142,8 +160,8 @@ function showBook(w) {
   w.pages.forEach((p, i) => {
     const b = document.createElement('button'), fin = p.id && isFinished(p.id), open = unlocked(w, i);
     b.className = 'tile ' + (fin ? 'done' : !p.id ? 'soon' : open ? '' : 'locked'); b.dataset.page = p.id || '';
-    b.innerHTML = `<span style="font-size:20px">${fin ? '✓' : !p.id ? '…' : open ? '▶' : '🔒'}</span><span><b>${i + 1}. ${p.title}</b><small>${p.id ? p.tier : 'coming soon'}</small></span>`;
-    if (p.id && open) b.onclick = () => openPage(p.id);
+    b.innerHTML = `<span style="font-size:20px">${fin ? '✓' : !p.id ? '…' : open ? '▶' : '🔒'}</span><span><b>${i + 1}. ${p.title}</b><small>${p.id ? p.tier + (isSigned(p.id) ? ' · signed' : '') : 'coming soon'}</small></span>`;
+    if (p.id && open) b.onclick = () => chooseMode(p);
     t.appendChild(b);
   });
   show('book');
@@ -151,14 +169,31 @@ function showBook(w) {
 $('bookback').onclick = showShelf;
 $('back').onclick = () => curWorld ? showBook(curWorld) : showShelf();
 
-async function openPage(id) {
+const isSigned = id => !!store.get(`ps.signed.cozy.${id}`, null);
+const cozyAvailable = () => anyFinished();          // Cozy opens after the first wake-up, on pages reached (unlocked) in Guided
+function chooseMode(p) {
+  if (!cozyAvailable()) return openPage(p.id);
+  $('modetitle').textContent = p.title; $('modes').classList.add('show');
+  $('m-guided').onclick = () => { $('modes').classList.remove('show'); openPage(p.id, 'guided'); };
+  $('m-cozy').onclick = () => { $('modes').classList.remove('show'); openPage(p.id, 'cozy'); };
+  $('m-cancel').onclick = () => $('modes').classList.remove('show');
+}
+
+async function openPage(id, m = 'guided') {
   show('game');
   page = await (await fetch(`../pages/${id}.json`)).json();
   store.set('ps.launched', true);
-  const saved = store.get(`ps.progress.guided.${page.id}`, { filled: [], selected: null });
-  filled = new Set(saved.filled);
-  selected = saved.selected || page.palette[0].n;   // first color pre-selected
-  zoom = 0; $('done').classList.remove('show');
+  mode = m;
+  const saved = store.get(`ps.progress.${mode}.${page.id}`, { filled: [], selected: null, colors: {}, selectedHex: null });
+  if (mode === 'cozy') {                              // Cozy starts blank: free color, no numbers, nothing blocked
+    colors = saved.colors || {}; filled = new Set(Object.keys(colors));
+    selectedHex = saved.selectedHex || page.palette[0].hex;
+  } else {
+    filled = new Set(saved.filled);
+    selected = saved.selected || page.palette[0].n;   // first color pre-selected
+  }
+  $('glide').style.display = mode === 'guided' ? '' : 'none';
+  zoom = 0; $('done').classList.remove('show'); $('signed').classList.remove('show');
   $('ptitle').textContent = page.title; $('back').style.display = anyFinished() ? '' : 'none';
   build();
   requestAnimationFrame(() => { layout(); glideIfNeeded(true); });
@@ -178,7 +213,7 @@ function build() {
   const l = document.createElementNS(NS, 'path');
   l.setAttribute('d', page.lines); l.setAttribute('fill', '#3a2318'); l.setAttribute('fill-rule', 'evenodd');
   l.style.pointerEvents = 'none'; svg.appendChild(l);
-  for (const r of numbered()) {
+  for (const r of (mode === 'guided' ? numbered() : [])) {
     const t = document.createElementNS(NS, 'text');
     t.setAttribute('x', r.label[0]); t.setAttribute('y', r.label[1]); t.setAttribute('class', 'num');
     t.dataset.id = r.id; t.textContent = r.n; svg.appendChild(t);
@@ -190,7 +225,7 @@ function build() {
 
 function paint(r) {
   const p = svg.querySelector(`path[data-id="${r.id}"]`);
-  p.setAttribute('fill', r.hex || page.palette.find(c => c.n === r.n).hex);
+  p.setAttribute('fill', mode === 'cozy' ? colors[r.auto || r.id] : (r.hex || page.palette.find(c => c.n === r.n).hex));
   const t = svg.querySelector(`text[data-id="${r.id}"]`); if (t) t.remove();
 }
 
@@ -243,7 +278,7 @@ function bestView() {
 }
 
 function glideIfNeeded(force) {
-  if (!glideOn) return;
+  if (!glideOn || mode !== 'guided') return;
   const c = left(selected); if (!c.length) return;
   const v = viewRect(), inView = c.some(r => r.label[0] > v.x0 && r.label[0] < v.x1 && r.label[1] > v.y0 && r.label[1] < v.y1);
   if (!force && inView && zoom >= pageZoom() - 0.01) return;
@@ -256,6 +291,11 @@ function glideIfNeeded(force) {
 function tap(r, e) {
   if (moved) return;
   const real = r.auto ? page.regions.find(q => q.id === r.auto) : r;   // a tap on a detail taps its parent
+  if (mode === 'cozy') {                                              // any color, any region, repaint as often as you like
+    colors[real.id] = selectedHex; filled.add(real.id); paint(real);
+    for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details take their parent's color
+    save(); applyView(true); checkSigned(); return;
+  }
   if (filled.has(real.id)) return;
   if (real.n !== selected) {                                          // wrong color: nothing fills, number pulses
     const t = svg.querySelector(`text[data-id="${real.id}"]`);
@@ -269,9 +309,35 @@ function tap(r, e) {
   if (!remaining()) { store.set(`ps.finished.guided.${page.id}`, true); $('done').classList.add('show'); }
 }
 
-function save() { store.set(`ps.progress.guided.${page.id}`, { filled: [...filled], selected }); }
+function save() {
+  if (mode === 'cozy') store.set(`ps.progress.cozy.${page.id}`, { colors, selectedHex });
+  else store.set(`ps.progress.guided.${page.id}`, { filled: [...filled], selected });
+}
+
+// Signed & Shelved: a still, muted finish. No wake-up, no unlock, no book progress.
+function checkSigned() {
+  if (remaining() || isSigned(page.id)) return;
+  const when = new Date(); store.set(`ps.signed.cozy.${page.id}`, when.toISOString());
+  $('plate-title').textContent = page.title;
+  $('plate-date').textContent = 'Signed & Shelved · ' + when.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const W = stage.clientWidth, H = stage.clientHeight;      // frame drawn in real pixels so the line can "draw itself"
+  $('signed').querySelector('svg').outerHTML = `<svg viewBox="0 0 ${W} ${H}"><rect class="frame" pathLength="1" x="8" y="8" width="${W - 16}" height="${H - 16}" rx="6"/></svg>`;
+  $('signed').classList.remove('show'); void $('signed').offsetWidth; $('signed').classList.add('show');
+}
+$('signed-ok').onclick = () => { $('signed').classList.remove('show'); curWorld ? showBook(curWorld) : showShelf(); };
 
 function drawPalette() {
+  if (mode === 'cozy') {
+    const all = [...page.palette.map(c => ({ hex: c.hex, name: c.name })), ...EXTRA.map(h => ({ hex: h, name: h }))];
+    $('palette').replaceChildren(...all.map(c => {
+      const b = document.createElement('div'); b.className = 'sw' + (c.hex === selectedHex ? ' on' : '');
+      b.style.background = c.hex; b.title = c.name;
+      b.onclick = () => { selectedHex = c.hex; save(); drawPalette(); };
+      return b;
+    }));
+    const on = $('palette').querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    return;
+  }
   $('palette').replaceChildren(...page.palette.map(c => {
     const b = document.createElement('div');
     b.className = 'sw' + (c.n === selected ? ' on' : '') + (left(c.n).length ? '' : ' done');
@@ -299,10 +365,10 @@ function zoomBy(f) {
 $('zin').onclick = () => zoomBy(1.5); $('zout').onclick = () => zoomBy(1 / 1.5);
 $('glide').onclick = () => { glideOn = !glideOn; store.set('ps.glide', glideOn); $('glide').classList.toggle('on', glideOn); if (glideOn) glideIfNeeded(true); };
 $('glide').classList.toggle('on', glideOn);
-$('reset').onclick = () => { filled = new Set(); selected = page.palette[0].n; save(); build(); zoom = 1; layout(); glideIfNeeded(true); };
+$('reset').onclick = () => { filled = new Set(); colors = {}; selected = page.palette[0].n; save(); build(); zoom = 1; layout(); glideIfNeeded(true); };
 $('again').onclick = () => { $('done').classList.remove('show'); showShelf(); };
 addEventListener('resize', () => { if (page) { layout(); } });
-window.__ps = { state: () => ({ id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
+window.__ps = { state: () => ({ mode, signed: isSigned(page.id), id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
 boot();
 </script>
 </body>
