@@ -66,3 +66,14 @@ the Window Cat moon).
 ## Not decided yet
 - Where the seasonal palettes and story palettes are stored.
 - Nothing on platform: native Swift first, then web, then Android (Kelly, Dec 29).
+
+## Update (Dec 31): ink lines are barriers; paintable details
+
+- **Regions are the areas the ink lines enclose.** The tracer no longer lets same-colored shapes merge across a line
+  (a cat and the cushion under it are two regions). Ink pixels join the nearest region so nothing is uncovered.
+- **`paint: true`** (optional, details only): the detail is big enough to hit and color on its own in Cozy
+  (inscribed circle at least 11 units and area at least 250 square units at an 864 px wide page, scaled for other
+  widths). Stars, window bars and cushions qualify; slivers and specks do not.
+  - Cozy: a tap on a `paint` detail colors only that detail. A tap on any other detail colors its parent. A detail
+    without its own color follows its parent's color.
+  - Guided: unchanged. Details still fill with their own color when their parent is filled correctly.

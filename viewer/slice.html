@@ -219,13 +219,13 @@ function build() {
     t.dataset.id = r.id; t.textContent = r.n; svg.appendChild(t);
   }
   world.replaceChildren(svg);
-  for (const r of page.regions) if (r.auto ? filled.has(r.auto) : filled.has(r.id)) paint(r);
+  for (const r of page.regions) if (r.auto ? (filled.has(r.auto) || (mode === 'cozy' && colors[r.id])) : filled.has(r.id)) paint(r);
   drawPalette();
 }
 
 function paint(r) {
   const p = svg.querySelector(`path[data-id="${r.id}"]`);
-  p.setAttribute('fill', mode === 'cozy' ? colors[r.auto || r.id] : (r.hex || page.palette.find(c => c.n === r.n).hex));
+  p.setAttribute('fill', mode === 'cozy' ? (colors[r.id] || colors[r.auto || r.id]) : (r.hex || page.palette.find(c => c.n === r.n).hex));
   const t = svg.querySelector(`text[data-id="${r.id}"]`); if (t) t.remove();
 }
 
@@ -292,8 +292,9 @@ function tap(r, e) {
   if (moved) return;
   const real = r.auto ? page.regions.find(q => q.id === r.auto) : r;   // a tap on a detail taps its parent
   if (mode === 'cozy') {                                              // any color, any region, repaint as often as you like
-    colors[real.id] = selectedHex; filled.add(real.id); paint(real);
-    for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details take their parent's color
+    const target = (r.auto && r.paint) ? r : real;                    // a star, bar or cushion colors alone; specks go to the parent
+    colors[target.id] = selectedHex; filled.add(target.id); paint(target);
+    if (target === real) for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details without their own color follow the parent
     save(); applyView(true); checkSigned(); return;
   }
   if (filled.has(real.id)) return;

@@ -82,12 +82,16 @@ def main():
     pal = pal[idx[0], idx[1]]
     pal = cv2.medianBlur(pal, 5)
 
+    # Regions are the areas the ink lines enclose: ink is a barrier, so two same-colored shapes
+    # separated by a line (a cat and the cushion it sits on) stay two regions. Ink pixels then
+    # join the nearest region so nothing is left uncovered under the outline layer.
     L = np.zeros((H, W), np.int32); n = 0; rpal = {}
     for c in range(a.colors):
-        lab, k = ndi.label(pal == c)
+        lab, k = ndi.label((pal == c) & ~ink)
         L[lab > 0] = lab[lab > 0] + n
         for i in range(1, k + 1): rpal[n + i] = c
         n += k
+    L = L[idx[0], idx[1]]
     initial = len(np.unique(L))
 
     def crop(i, pad=0):
@@ -221,7 +225,11 @@ def main():
         if not d_ or pr is None:
             dropped.append((int(area), root(i), i in parent)); continue
         rgb = im[(L == i) & ~ink].mean(0).round().astype(int) if ((L == i) & ~ink).any() else (0, 0, 0)
-        dets.append({"_a": area, "_p": polys, "d": d_, "hex": "#%02x%02x%02x" % tuple(rgb), "auto": pr})
+        # Cozy can color a detail on its own when it is big enough to hit (a star, a window bar, a cushion);
+        # slivers and specks are not paintable and a tap on them goes to the parent.
+        k_ = W / 864.0
+        paintable = 2 * cv2.distanceTransform(np.pad(mask, 1), cv2.DIST_L2, 5).max() >= 11 * k_ and int(mask.sum()) >= 250 * k_ * k_
+        dets.append({"_a": area, "_p": polys, "d": d_, "hex": "#%02x%02x%02x" % tuple(rgb), "auto": pr, "paint": paintable})
     dets.sort(key=lambda r: -r["_a"])
     for k, r in enumerate(dets, 1): r["id"] = f"d{k:02d}"
     # A detail must never cover a number: draw everything in final order, then put each
@@ -243,7 +251,7 @@ def main():
     for r in nums:
         regions.append({"id": r["id"], "n": r["n"], "d": r["d"], "label": r["label"]})
     for r in dets:
-        regions.append({"id": r["id"], "d": r["d"], "hex": r["hex"], "auto": r["auto"]})
+        regions.append({"id": r["id"], "d": r["d"], "hex": r["hex"], "auto": r["auto"], **({"paint": True} if r["paint"] else {})})
 
     cnts, _ = cv2.findContours(ink_core, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
     lines = "".join(p for p in (poly_path(c, 0.8) for c in cnts

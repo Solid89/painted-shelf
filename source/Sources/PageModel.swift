@@ -18,6 +18,7 @@ struct Region: Codable, Identifiable {
     let layer: String?    // wake-up layer name, if any
     let hex: String?      // auto-fill details only: their own color
     let auto: String?     // auto-fill details only: id of the numbered region they fill with
+    let paint: Bool?      // details only: big enough for Cozy to color on its own (a star, a bar)
 }
 
 struct WakeLayer: Codable {

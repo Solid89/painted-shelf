@@ -62,6 +62,7 @@ final class PageViewModel: ObservableObject {
         for d in page.regions {
             if let parent = d.auto, done.contains(parent) { done.insert(d.id) }
         }
+        if mode == .cozy { done.formUnion((saved.colors ?? [:]).keys) }
         self.filled = done
         if mode == .cozy { self.colors = saved.colors ?? [:] }
         self.signedDate = ProgressStore.signedDate(pageID: page.id)
@@ -76,7 +77,7 @@ final class PageViewModel: ObservableObject {
     }
 
     func fillColor(for r: Region) -> Color {
-        if mode == .cozy, let hex = colors[r.auto ?? r.id] { return Color(hex: hex) }   // details take their parent's color
+        if mode == .cozy, let hex = colors[r.id] ?? colors[r.auto ?? r.id] { return Color(hex: hex) }   // a detail without its own color follows its parent
         if let hex = r.hex { return Color(hex: hex) }
         return color(for: r.n ?? 0)
     }
@@ -226,7 +227,7 @@ final class PageViewModel: ObservableObject {
         // A tap on an auto-fill detail counts as a tap on its parent region.
         let region = hit.auto.flatMap { pid in page.regions.first(where: { $0.id == pid }) } ?? hit
         if mode == .cozy {                       // any color, any region, repaint as often as you like
-            paintCozy(region)
+            paintCozy(hit.auto != nil && hit.paint == true ? hit : region)   // a star or bar colors alone; specks go to the parent
             return
         }
         guard !filled.contains(region.id), let n = region.n else { return }
@@ -244,10 +245,12 @@ final class PageViewModel: ObservableObject {
     private func paintCozy(_ region: Region) {
         colors[region.id] = selectedHex
         filled.insert(region.id)
-        for d in page.regions where d.auto == region.id { filled.insert(d.id) }
+        if region.auto == nil {
+            for d in page.regions where d.auto == region.id { filled.insert(d.id) }
+        }
         save()
         // Signed & Shelved: a still, muted finish the first time every region has a color.
-        if signedDate == nil, remainingCount == 0 {
+        if signedDate == nil, remainingCount == 0 {   // numbered regions only; details never block it
             signedDate = ProgressStore.markSigned(pageID: page.id)
             showSigned = true
         }
