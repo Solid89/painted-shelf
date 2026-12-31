@@ -18,7 +18,9 @@ final class PageViewModel: ObservableObject {
     let bounds: [String: CGRect]
     let linePath: Path?
     let numbered: [Region]             // regions with a number (auto-fill details have none)
-    let pageZoom: CGFloat              // Glide zoom at which numbers fit (quick 1, medium 2, detailed 3, finale 4)
+    private let basePageZoom: CGFloat     // Glide zoom at which numbers fit on a 390 pt phone in portrait (quick 1, medium 2, detailed 3, finale 4)
+    /// The same rule on THIS stage: a bigger stage (iPad) needs less zoom, a short one (phone landscape) needs more.
+    var pageZoom: CGFloat { max(basePageZoom * (390 / pageW) / max(fit, 0.0001), 1) }
     let pageW: CGFloat
     let pageH: CGFloat
 
@@ -72,7 +74,7 @@ final class PageViewModel: ObservableObject {
         self.linePath = page.lines.map { SVGPathParser.path(from: $0) }
         let nums = page.regions.filter { $0.auto == nil }
         self.numbered = nums
-        self.pageZoom = max(CGFloat(page.zoom ?? 1), 1)
+        self.basePageZoom = max(CGFloat(page.zoom ?? 1), 1)
         self.pageW = CGFloat(page.size[0])
         self.pageH = CGFloat(page.size[1])
 
@@ -173,11 +175,19 @@ final class PageViewModel: ObservableObject {
     func setViewSize(_ size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
         let first = (viewSize == .zero)
+        let old = viewSize, oldScale = fit * zoom, oldOffset = offset
         viewSize = size
         fit = min(size.width / pageW, size.height / pageH)
+        let turned = !first && old != size
         if first { zoom = 1 }
+        if turned {
+            // Turning the device keeps what you are looking at: the same centre of the page, at the same size on screen (not below fit).
+            let cx = (old.width / 2 - oldOffset.width) / oldScale, cy = (old.height / 2 - oldOffset.height) / oldScale
+            zoom = max(1, oldScale / fit)
+            offset = CGSize(width: size.width / 2 - fit * zoom * cx, height: size.height / 2 - fit * zoom * cy)
+        }
         offset = clamped(offset, zoom: zoom)
-        if first { glideIfNeeded(force: true, animated: false) }
+        if first { glideIfNeeded(force: true, animated: false) } else if turned { glideIfNeeded(animated: false) }
     }
 
     func clamped(_ o: CGSize, zoom z: CGFloat) -> CGSize {
@@ -390,7 +400,7 @@ final class PageViewModel: ObservableObject {
     func pinchChanged(_ s: CGFloat) {
         glideTask?.cancel()
         if pinchBase == nil { pinchBase = zoom }
-        let newZoom = min(6, max(1, (pinchBase ?? zoom) * s))
+        let newZoom = min(8, max(1, (pinchBase ?? zoom) * s))
         offset = zoomed(to: newZoom)
         zoom = newZoom
     }
@@ -398,7 +408,7 @@ final class PageViewModel: ObservableObject {
     func pinchEnded() { pinchBase = nil }
 
     func zoomBy(_ f: CGFloat) {
-        let newZoom = min(6, max(1, zoom * f))
+        let newZoom = min(8, max(1, zoom * f))
         move(toZoom: newZoom, offset: zoomed(to: newZoom), animated: true)
     }
 

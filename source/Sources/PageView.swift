@@ -15,10 +15,21 @@ struct PageView: View {
     private let numberSize: CGFloat = 17
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            stage
-            palette
+        GeometryReader { outer in
+            // Landscape or wide: the palette moves to a column beside the page, so the page keeps its height.
+            let wide = outer.size.width > outer.size.height && outer.size.width >= 560
+            VStack(spacing: 0) {
+                topBar
+                if wide {
+                    HStack(spacing: 0) {
+                        stage
+                        palette(vertical: true).frame(width: 84)
+                    }
+                } else {
+                    stage
+                    palette(vertical: false)
+                }
+            }
         }
         .background(Color(white: 0.11).ignoresSafeArea())
         .preferredColorScheme(.dark)
@@ -222,53 +233,58 @@ struct PageView: View {
     private static let extraHex = ["#e63946", "#f4a261", "#e9c46a", "#2a9d8f", "#457b9d",
                                    "#7b5ea7", "#f2a7c3", "#ffffff", "#8d6e63", "#333333"]
 
-    private var cozyPalette: some View {
-        let all = vm.page.palette.map { ($0.hex, $0.name) } + Self.extraHex.map { ($0, $0) }
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(Array(all.enumerated()), id: \.offset) { _, c in
-                    Button { vm.selectHex(c.0) } label: {
-                        Circle().fill(Color(hex: c.0))
-                            .frame(width: 52, height: 52)
-                            .overlay(Circle().stroke(vm.selectedHex == c.0 ? Color.white : Color.clear, lineWidth: 3))
-                    }
-                    .accessibilityLabel(c.1)
-                }
+    /// A row of swatches along the bottom, or a column down the side when the device is wide.
+    @ViewBuilder
+    private func swatches<Content: View>(vertical: Bool, @ViewBuilder _ content: () -> Content) -> some View {
+        if vertical {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 10) { content() }.padding(.vertical, 8).frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) { content() }.padding(.horizontal, 12).padding(.vertical, 8)
+            }
+            .frame(height: 76)
         }
-        .frame(height: 76)
+    }
+
+    private func cozyPalette(vertical: Bool) -> some View {
+        let all = vm.page.palette.map { ($0.hex, $0.name) } + Self.extraHex.map { ($0, $0) }
+        return swatches(vertical: vertical) {
+            ForEach(Array(all.enumerated()), id: \.offset) { _, c in
+                Button { vm.selectHex(c.0) } label: {
+                    Circle().fill(Color(hex: c.0))
+                        .frame(width: 52, height: 52)
+                        .overlay(Circle().stroke(vm.selectedHex == c.0 ? Color.white : Color.clear, lineWidth: 3))
+                }
+                .accessibilityLabel(c.1)
+            }
+        }
     }
 
     @ViewBuilder
-    private var palette: some View {
-        if vm.mode == .cozy { cozyPalette } else { guidedPalette }
+    private func palette(vertical: Bool) -> some View {
+        if vm.mode == .cozy { cozyPalette(vertical: vertical) } else { guidedPalette(vertical: vertical) }
     }
 
-    private var guidedPalette: some View {
+    private func guidedPalette(vertical: Bool) -> some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(vm.page.palette) { c in
-                        Button { vm.select(c.n) } label: {
-                            Text("\(c.n)")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.black)
-                                .frame(width: 52, height: 52)
-                                .background(Color(hex: c.hex))
-                                .clipShape(Circle())
-                                .overlay(Circle().stroke(vm.selected == c.n ? Color.white : Color.clear, lineWidth: 3))
-                                .opacity(vm.remaining(for: c.n).isEmpty ? 0.3 : 1)
-                        }
-                        .id(c.n)
-                        .accessibilityLabel("\(c.name), \(vm.remaining(for: c.n).count) left")
+            swatches(vertical: vertical) {
+                ForEach(vm.page.palette) { c in
+                    Button { vm.select(c.n) } label: {
+                        Text("\(c.n)")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(.black)
+                            .frame(width: 52, height: 52)
+                            .background(Color(hex: c.hex))
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(vm.selected == c.n ? Color.white : Color.clear, lineWidth: 3))
+                            .opacity(vm.remaining(for: c.n).isEmpty ? 0.3 : 1)
                     }
+                    .id(c.n)
+                    .accessibilityLabel("\(c.name), \(vm.remaining(for: c.n).count) left")
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
             }
-            .frame(height: 76)
             .onAppear { proxy.scrollTo(vm.selected, anchor: .center) }
             .onChange(of: vm.selected) { n in
                 withAnimation { proxy.scrollTo(n, anchor: .center) }
