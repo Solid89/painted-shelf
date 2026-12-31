@@ -40,6 +40,7 @@ final class PageViewModel: ObservableObject {
     let wakeEffects: [String: (animation: String, delay: Double, pivot: CGPoint?)]
     let sparkles: [CGPoint]                      // pages with no wake layers get sparkles on their regions
 
+    private var epoch = 0                       // goes up each time the page is started again (iCloud merge)
     private(set) var viewSize: CGSize = .zero
     private(set) var fit: CGFloat = 1            // stage points per drawing unit at zoom 1
     private var panStart: CGSize?
@@ -82,6 +83,7 @@ final class PageViewModel: ObservableObject {
             : []
 
         let saved = ProgressStore.load(pageID: page.id, mode: mode.rawValue)
+        self.epoch = saved.epoch ?? 0
         self.selected = saved.selected ?? page.palette.first?.n ?? 1   // first color pre-selected
         self.selectedHex = saved.selectedHex ?? page.palette.first?.hex ?? "#ffffff"
         self.glideOn = ProgressStore.glideOn
@@ -403,14 +405,15 @@ final class PageViewModel: ObservableObject {
 
     private func save() {
         if mode == .cozy {
-            ProgressStore.save(PageProgress(colors: colors, selectedHex: selectedHex), pageID: page.id, mode: mode.rawValue)
+            ProgressStore.save(PageProgress(colors: colors, selectedHex: selectedHex, epoch: epoch), pageID: page.id, mode: mode.rawValue)
             return
         }
         let ids = numbered.filter { filled.contains($0.id) }.map { $0.id }
-        ProgressStore.save(PageProgress(filled: ids, selected: selected), pageID: page.id)
+        ProgressStore.save(PageProgress(filled: ids, selected: selected, epoch: epoch), pageID: page.id)
     }
 
     func reset() {
+        epoch += 1                               // a deliberate restart wins over older copies on other devices
         filled = []
         colors = [:]
         showSigned = false

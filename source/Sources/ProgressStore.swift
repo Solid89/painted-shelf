@@ -2,23 +2,28 @@ import Foundation
 
 /// What the player has done on one page in one mode. Only numbered regions are stored;
 /// auto-fill details are worked out again from their parents.
-struct PageProgress: Codable {
+struct PageProgress: Codable, Equatable {
     var filled: [String] = []
     var selected: Int? = nil
     /// Cozy only: the color the player chose for each region (hex), and the last color picked.
     var colors: [String: String]? = nil
     var selectedHex: String? = nil
+    /// For iCloud merging (docs/ICLOUD-SYNC.md). `updated` is the time of the last edit; `epoch` goes up by one
+    /// each time the player starts the page again, so a reset is not undone by an older device.
+    var updated: Double? = nil
+    var epoch: Int? = nil
 }
 
 enum PlayMode: String {
     case guided, cozy
 }
 
-/// Saves constantly and locally. iCloud sync will wrap this later (Kelly's standing ruling).
+/// Saves constantly and locally. CloudSync copies what changes to iCloud and merges what comes back,
+/// never dropping progress (docs/ICLOUD-SYNC.md).
 enum ProgressStore {
     private static let defaults = UserDefaults.standard
 
-    private static func key(_ pageID: String, _ mode: String) -> String {
+    static func key(_ pageID: String, _ mode: String) -> String {
         "ps.progress.\(mode).\(pageID)"
     }
 
@@ -30,34 +35,63 @@ enum ProgressStore {
         return progress
     }
 
-    static func save(_ progress: PageProgress, pageID: String, mode: String = "guided") {
-        if let data = try? JSONEncoder().encode(progress) {
+    /// `stamp: false` is for CloudSync writing back a merged value, which keeps its own `updated` time.
+    static func save(_ progress: PageProgress, pageID: String, mode: String = "guided", stamp: Bool = true) {
+        var p = progress
+        if stamp { p.updated = Date().timeIntervalSince1970 }
+        if let data = try? JSONEncoder().encode(p) {
             defaults.set(data, forKey: key(pageID, mode))
         }
+        if stamp { CloudSync.shared.pageChanged(pageID: pageID, mode: mode) }
+    }
+
+    /// Every saved page and mode on this device: (pageID, mode).
+    static func allSavedPages() -> [(pageID: String, mode: String)] {
+        defaults.dictionaryRepresentation().keys.compactMap { k in
+            guard k.hasPrefix("ps.progress.") else { return nil }
+            let parts = k.dropFirst("ps.progress.".count).split(separator: ".", maxSplits: 1).map(String.init)
+            return parts.count == 2 ? (pageID: parts[1], mode: parts[0]) : nil
+        }
+    }
+
+    // MARK: finished pages and signed dates (only ever grow)
+
+    static var finishedSet: [String] {
+        get { defaults.stringArray(forKey: "ps.finishedSet") ?? [] }
+        set { defaults.set(newValue, forKey: "ps.finishedSet") }
     }
 
     /// A page finished in a mode stays finished, even if the player starts the page again.
     static func isFinished(pageID: String, mode: String = "guided") -> Bool {
-        defaults.bool(forKey: "ps.finished.\(mode).\(pageID)")
+        finishedSet.contains("\(mode):\(pageID)")
     }
 
     static func markFinished(pageID: String, mode: String = "guided") {
-        defaults.set(true, forKey: "ps.finished.\(mode).\(pageID)")
+        guard !isFinished(pageID: pageID, mode: mode) else { return }
+        finishedSet = finishedSet + ["\(mode):\(pageID)"]
+        CloudSync.shared.finishedOrSignedChanged()
     }
 
-    /// Cozy: the date a page was Signed & Shelved (first time only).
+    /// Cozy: when a page was Signed & Shelved, in seconds since 1970 (first time only).
+    static var signedDates: [String: Double] {
+        get { (defaults.dictionary(forKey: "ps.signedDates") as? [String: Double]) ?? [:] }
+        set { defaults.set(newValue, forKey: "ps.signedDates") }
+    }
+
     static func signedDate(pageID: String) -> Date? {
-        defaults.object(forKey: "ps.signed.cozy.\(pageID)") as? Date
+        signedDates[pageID].map { Date(timeIntervalSince1970: $0) }
     }
 
     static func markSigned(pageID: String) -> Date {
         if let d = signedDate(pageID: pageID) { return d }
         let now = Date()
-        defaults.set(now, forKey: "ps.signed.cozy.\(pageID)")
+        signedDates[pageID] = now.timeIntervalSince1970
+        CloudSync.shared.finishedOrSignedChanged()
         return now
     }
 
-    // Tutorial hints: each is shown once. Settings can replay them.
+    // MARK: tutorial hints (each shown once; per device, so a new iPad shows them again)
+
     static let tutorialKeys = ["start", "fill", "wrong", "cozy"]
 
     static func tutorialSeen(_ key: String) -> Bool { defaults.bool(forKey: "ps.tut.\(key)") }
@@ -66,37 +100,62 @@ enum ProgressStore {
 
     static func replayTutorial() { tutorialKeys.forEach { setTutorialSeen($0, false) } }
 
-    // Settings. Music and sound are saved now and used when there is audio.
+    // MARK: settings. The synced ones remember when they last changed; the most recent change wins.
+
+    static let syncedSettings = ["glide", "reduceMotion", "music", "sound"]
+
+    static func settingValue(_ name: String) -> Bool? {
+        defaults.object(forKey: "ps.\(name)") as? Bool
+    }
+
+    static func settingTime(_ name: String) -> Double {
+        defaults.double(forKey: "ps.settingT.\(name)")
+    }
+
+    /// `stamp: false` is for CloudSync writing a newer value that came from another device.
+    static func setSetting(_ name: String, _ value: Bool, time: Double? = nil) {
+        defaults.set(value, forKey: "ps.\(name)")
+        defaults.set(time ?? Date().timeIntervalSince1970, forKey: "ps.settingT.\(name)")
+        if time == nil, syncedSettings.contains(name) { CloudSync.shared.settingsChanged() }
+    }
+
     static var musicOn: Bool {
-        get { (defaults.object(forKey: "ps.music") as? Bool) ?? true }
-        set { defaults.set(newValue, forKey: "ps.music") }
+        get { settingValue("music") ?? true }
+        set { setSetting("music", newValue) }
     }
 
     static var soundOn: Bool {
-        get { (defaults.object(forKey: "ps.sound") as? Bool) ?? true }
-        set { defaults.set(newValue, forKey: "ps.sound") }
+        get { settingValue("sound") ?? true }
+        set { setSetting("sound", newValue) }
     }
 
+    /// Reduce motion: a still, finished page instead of the wake-up.
+    static var reduceMotion: Bool {
+        get { settingValue("reduceMotion") ?? false }
+        set { setSetting("reduceMotion", newValue) }
+    }
+
+    /// Glide is on by default for new players and can be turned off (Kelly, Dec 30).
+    static var glideOn: Bool {
+        get { settingValue("glide") ?? true }
+        set { setSetting("glide", newValue) }
+    }
+
+    // Per device, never synced: iOS notification permission belongs to the device.
     /// Opt-in. Off until the player turns it on and iOS says yes.
     static var remindersOn: Bool {
         get { defaults.bool(forKey: "ps.reminders") }
         set { defaults.set(newValue, forKey: "ps.reminders") }
     }
 
-    /// Reduce motion (Settings, later): a still, finished page instead of the wake-up.
-    static var reduceMotion: Bool {
-        get { defaults.bool(forKey: "ps.reduceMotion") }
-        set { defaults.set(newValue, forKey: "ps.reduceMotion") }
+    /// Sync with iCloud. On by default; does nothing if the player is not signed in to iCloud.
+    static var icloudOn: Bool {
+        get { (defaults.object(forKey: "ps.icloud") as? Bool) ?? true }
+        set { defaults.set(newValue, forKey: "ps.icloud") }
     }
 
     static var hasLaunched: Bool {
         get { defaults.bool(forKey: "ps.launched") }
         set { defaults.set(newValue, forKey: "ps.launched") }
-    }
-
-    /// Glide is on by default for new players and can be turned off (Kelly, Dec 30).
-    static var glideOn: Bool {
-        get { (defaults.object(forKey: "ps.glide") as? Bool) ?? true }
-        set { defaults.set(newValue, forKey: "ps.glide") }
     }
 }

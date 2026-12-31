@@ -4,12 +4,17 @@ import SwiftUI
 struct PaintedShelfApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
+    init() { CloudSync.shared.start() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
         }
         .onChange(of: scenePhase) { phase in
-            if phase == .active { Notifier.reschedule() }   // the player is back: move the one reminder to tomorrow
+            if phase == .active {
+                Notifier.reschedule()        // the player is back: move the one reminder to tomorrow
+                CloudSync.shared.syncNow()   // pick up anything the other device did
+            }
         }
     }
 }
@@ -22,8 +27,15 @@ struct RootView: View {
     @State private var screen: Screen = .title
     @State private var catalog: Result<Catalog, Error> = Result(catching: { try Catalog.load() })
     @State private var world: Catalog.World?
+    @State private var refresh = 0           // bumps when iCloud brings changes, so shelf and book redraw
 
     var body: some View {
+        bodyContent
+            .onReceive(NotificationCenter.default.publisher(for: .psSynced)) { _ in refresh += 1 }
+    }
+
+    @ViewBuilder
+    private var bodyContent: some View {
         switch catalog {
         case .failure(let error):
             Text("Could not load the catalog:\n\(error.localizedDescription)").multilineTextAlignment(.center).padding()
@@ -45,10 +57,12 @@ struct RootView: View {
                 }
         case .shelf:
             ShelfView(catalog: cat, onOpen: { w in world = w; screen = .book(w) }, onSettings: { screen = .settings })
+                .id(refresh)
         case .settings:
             SettingsView(onBack: { screen = .shelf })
         case .book(let w):
             BookView(world: w, cozyOpen: cat.anyFinished, onBack: { screen = .shelf }, onOpen: { screen = .page($0, $1) })
+                .id(refresh)
         case .page(let id, let mode):
             pageView(id, mode, cat)
         }

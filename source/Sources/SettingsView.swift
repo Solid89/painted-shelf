@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var reminders = ProgressStore.remindersOn
     @State private var remindersDenied = false
     @State private var replayed = false
+    @State private var icloud = ProgressStore.icloudOn
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -40,6 +41,15 @@ struct SettingsView: View {
                             remindersDenied = newValue && !granted
                         }
                     }))
+                row("Sync with iCloud",
+                    CloudSync.shared.signedIn
+                        ? "Progress and settings follow you between your iPhone and iPad. Nothing is overwritten."
+                        : "Sign in to iCloud in iOS Settings to sync between your devices.",
+                    $icloud)
+                    .onChange(of: icloud) { on in
+                        ProgressStore.icloudOn = on
+                        if on { CloudSync.shared.syncNow() }
+                    }
                 Button { ProgressStore.replayTutorial(); replayed = true } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Replay tutorial").bold()
