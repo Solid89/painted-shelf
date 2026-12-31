@@ -29,6 +29,15 @@ enum ProgressStore {
         }
     }
 
+    /// A page finished in a mode stays finished, even if the player starts the page again.
+    static func isFinished(pageID: String, mode: String = "guided") -> Bool {
+        defaults.bool(forKey: "ps.finished.\(mode).\(pageID)")
+    }
+
+    static func markFinished(pageID: String, mode: String = "guided") {
+        defaults.set(true, forKey: "ps.finished.\(mode).\(pageID)")
+    }
+
     static var hasLaunched: Bool {
         get { defaults.bool(forKey: "ps.launched") }
         set { defaults.set(newValue, forKey: "ps.launched") }

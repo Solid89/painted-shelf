@@ -237,6 +237,7 @@ final class PageViewModel: ObservableObject {
         save()
         if remainingCount == 0 {
             complete = true
+            ProgressStore.markFinished(pageID: page.id)
         } else {
             glideIfNeeded()
         }

@@ -1,0 +1,164 @@
+{
+ "format": "painted-shelf-catalog-v0",
+ "pagesPerBook": 10,
+ "worlds": [
+  {
+   "id": "cozy-cottage",
+   "name": "Cozy Cottage",
+   "spine": "#c4423a",
+   "icon": "house",
+   "pages": [
+    {
+     "id": "window-cat",
+     "title": "Window Cat",
+     "tier": "quick"
+    },
+    {
+     "id": "teapot-and-cups",
+     "title": "Teapot & Cups",
+     "tier": "quick"
+    },
+    {
+     "id": "garden-gate",
+     "title": "Garden Gate",
+     "tier": "quick"
+    },
+    {
+     "id": "reading-nook",
+     "title": "Reading Nook",
+     "tier": "medium"
+    },
+    {
+     "id": "kitchen-baking",
+     "title": "Kitchen Baking",
+     "tier": "medium"
+    },
+    {
+     "id": "rainy-porch",
+     "title": "Rainy Porch",
+     "tier": "medium"
+    },
+    {
+     "id": "bedroom-quilt",
+     "title": "Bedroom Quilt",
+     "tier": "medium"
+    },
+    {
+     "id": "attic-trunk",
+     "title": "Attic Trunk",
+     "tier": "detailed"
+    },
+    {
+     "id": "cottage-at-sunset",
+     "title": "Cottage at Sunset",
+     "tier": "detailed"
+    },
+    {
+     "id": "whole-cottage-at-dusk",
+     "title": "The Whole Cottage at Dusk",
+     "tier": "finale"
+    }
+   ]
+  },
+  {
+   "id": "safari-sunset",
+   "name": "Safari Sunset",
+   "spine": "#e8a825",
+   "icon": "sun",
+   "pages": [
+    {
+     "id": "giraffe-at-the-acacia",
+     "title": "Giraffe at the Acacia",
+     "tier": "quick"
+    },
+    {
+     "id": "zebra-foal",
+     "title": "Zebra Foal",
+     "tier": "quick"
+    },
+    {
+     "id": "protea-bloom",
+     "title": "Protea Bloom",
+     "tier": "quick"
+    },
+    {
+     "id": "elephant-waterhole",
+     "title": "Elephant Waterhole",
+     "tier": "medium"
+    },
+    {
+     "id": null,
+     "title": "Lion Nap",
+     "tier": "medium"
+    },
+    {
+     "id": null,
+     "title": "Meerkat Lookout",
+     "tier": "medium"
+    },
+    {
+     "id": null,
+     "title": "Baobab at Golden Hour",
+     "tier": "medium"
+    },
+    {
+     "id": null,
+     "title": "Night Safari",
+     "tier": "detailed"
+    },
+    {
+     "id": null,
+     "title": "Rhino Silhouette",
+     "tier": "detailed"
+    },
+    {
+     "id": null,
+     "title": "The Whole Savanna at Sunset",
+     "tier": "finale"
+    }
+   ]
+  },
+  {
+   "id": "sweethearts",
+   "name": "Sweethearts",
+   "spine": "#e0607a",
+   "icon": "heart",
+   "pages": []
+  },
+  {
+   "id": "ocean-reef",
+   "name": "Ocean Reef",
+   "spine": "#2a9d9a",
+   "icon": "wave",
+   "pages": []
+  },
+  {
+   "id": "blooming-gardens",
+   "name": "Blooming Gardens",
+   "spine": "#8e4fa8",
+   "icon": "flower",
+   "pages": []
+  },
+  {
+   "id": "paws-and-whiskers",
+   "name": "Paws & Whiskers",
+   "spine": "#d9782d",
+   "icon": "paw",
+   "pages": []
+  },
+  {
+   "id": "fantasy-castle",
+   "name": "Fantasy Castle",
+   "spine": "#3a5fa8",
+   "icon": "moon",
+   "pages": []
+  },
+  {
+   "id": "tasty-treats",
+   "name": "Tasty Treats",
+   "spine": "#5f9a4a",
+   "icon": "cupcake",
+   "pages": []
+  }
+ ]
+}

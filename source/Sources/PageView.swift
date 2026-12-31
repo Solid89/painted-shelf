@@ -4,6 +4,9 @@ import SwiftUI
 /// Numbers stay a fixed size on screen at every zoom and appear once Glide has zoomed far enough.
 struct PageView: View {
     @StateObject var vm: PageViewModel
+    var showBack: Bool = false
+    var onBack: () -> Void = {}
+    var onFinish: () -> Void = {}
 
     private let ink = Color(red: 0.23, green: 0.14, blue: 0.09)
     private let numberSize: CGFloat = 17
@@ -22,6 +25,10 @@ struct PageView: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
+            if showBack {
+                Button { onBack() } label: { Text("‹").font(.title2).frame(width: 44, height: 44) }
+                    .accessibilityLabel("Back")
+            }
             Text(vm.page.title)
                 .font(.headline)
                 .lineLimit(1)
@@ -104,10 +111,13 @@ struct PageView: View {
             VStack(spacing: 8) {
                 Text("Page complete").font(.title2.bold())
                 Text("The wake-up animation comes later.").font(.footnote)
+                Button { onFinish() } label: {
+                    Text("Back to the shelf").padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(Color(red: 0.29, green: 0.25, blue: 0.53)).cornerRadius(8)
+                }
             }
             .foregroundColor(.white)
         }
-        .allowsHitTesting(false)
     }
 
     // MARK: palette

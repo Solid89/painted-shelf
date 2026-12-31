@@ -28,22 +28,50 @@
         display: grid; place-items: center; font-weight: 700; color: #222; cursor: pointer; }
   .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #7a6cff; }
   .sw.done { opacity: .3; }
+  .screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .screen.show { display: flex; }
+  #title { position: relative; background: #1d1a22 url(../assets/shelf-home.jpg) center/cover; justify-content: flex-end; align-items: center; text-align: center; padding: 0 20px 14dvh; cursor: pointer; }
+  #title::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#0000 40%, #000b); }
+  #title > * { position: relative; }
+  #title h1 { font-size: 40px; margin: 0; text-shadow: 0 2px 8px #000; }
+  #title p { margin: 4px 0 18px; color: #f3dfb8; text-shadow: 0 1px 4px #000; }
+  #title small { color: #d9cdb4; }
+  #shelf, #book { background: radial-gradient(#3a2a1e, #1d1510); overflow-y: auto; padding: 14px 14px 24px; }
+  .bar { display: flex; align-items: center; gap: 8px; }
+  .bar h2 { margin: 0; flex: 1; font-size: 18px; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; padding: 12px 10px 0; margin-top: 18px; border-bottom: 14px solid #6b4423; border-radius: 3px; box-shadow: 0 6px 0 #3d2713; }
+  .spine { appearance: none; -webkit-appearance: none; outline: none; background: none; border: 0; border-radius: 0; min-width: 0; padding: 0; min-height: 44px; cursor: pointer; }
+  .spine svg { width: 100%; height: auto; display: block; background: none; border-radius: 0; }
+  .spine.soon { opacity: .55; }
+  .spine .lbl { font-size: 11px; color: #e8d9bb; margin: 2px 0 6px; line-height: 1.15; min-height: 26px; }
+  #toast { text-align: center; color: #e8d9bb; min-height: 22px; margin-top: 14px; font-size: 13px; }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+  .tile { min-height: 64px; text-align: left; padding: 8px 12px; border-radius: 10px; background: #3a2f2a; border: 1px solid #6a5a50; display: flex; align-items: center; gap: 10px; }
+  .tile b { display: block; } .tile small { color: #c9bca6; }
+  .tile.done { background: #36482f; border-color: #6fa35a; }
+  .tile.locked, .tile.soon { opacity: .5; }
   #done { position: absolute; inset: 0; display: none; place-items: center; background: #000a; text-align: center; }
   #done.show { display: grid; }
   #info { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #b9b0c4; pointer-events: none; }
 </style>
 </head>
 <body>
+<div id="title" class="screen"><h1>Painted Shelf</h1><p>Painting &amp; Coloring Worlds</p><small>Tap to begin</small></div>
+<div id="shelf" class="screen"><div class="bar"><h2>Pigment Hollow</h2></div><div id="rows"></div><div id="toast"></div></div>
+<div id="book" class="screen"><div class="bar"><button id="bookback">‹ Shelf</button><h2 id="booktitle"></h2></div><div class="tiles" id="tiles"></div></div>
+<div id="game" class="screen">
 <header>
-  <h1 id="title">Painted Shelf</h1>
+  <button id="back" style="display:none">‹</button>
+  <h1 id="ptitle">Painted Shelf</h1>
   <button id="glide" class="on" title="Glide">Glide</button>
   <button id="zout">−</button><button id="zin">+</button>
   <button id="reset" title="Start this page again">↺</button>
 </header>
 <div id="stage"><div id="world"></div><div id="info"></div>
-  <div id="done"><div><h2>Page complete</h2><p>(The wake-up animation comes later.)</p><button id="again">Close</button></div></div>
+  <div id="done"><div><h2>Page complete</h2><p>(The wake-up animation comes later.)</p><button id="again">Back to the shelf</button></div></div>
 </div>
 <div id="palette"></div>
+</div>
 <script>
 const NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -57,18 +85,82 @@ const stage = $('stage'), world = $('world');
 const numbered = () => page.regions.filter(r => !r.auto);
 const pageZoom = () => Math.max(page.zoom || 1, 1);
 
-async function start() {
-  const wanted = new URLSearchParams(location.search).get('page');
-  const first = !store.get('ps.launched', false);
-  const id = wanted || 'window-cat';               // first launch goes straight into Window Cat
+let catalog, went = false, curWorld = null;
+const show = name => document.querySelectorAll('.screen').forEach(e => e.classList.toggle('show', e.id === name));
+const isFinished = id => store.get(`ps.finished.guided.${id}`, false);
+const worldPages = w => w.pages;
+const anyFinished = () => catalog.worlds.some(w => w.pages.some(p => p.id && isFinished(p.id)));
+const finishedCount = w => w.pages.filter(p => p.id && isFinished(p.id)).length;
+const unlocked = (w, i) => !!w.pages[i].id && (i === 0 || isFinished(w.pages[i - 1].id));
+
+async function boot() {
+  catalog = await (await fetch('../pages/catalog.json')).json();
+  const q = new URLSearchParams(location.search);
+  if (q.get('page')) { curWorld = catalog.worlds.find(w => w.pages.some(p => p.id === q.get('page'))); went = true; return openPage(q.get('page')); }
+  show('title');
+  $('title').onclick = go; setTimeout(go, q.has('fast') ? 0 : 1800);
+}
+function go() {
+  if (went) return; went = true;
+  if (!anyFinished()) { curWorld = catalog.worlds[0]; openPage('window-cat'); }   // first launch: straight into Window Cat; the shelf is the reward
+  else showShelf();
+}
+
+const GLYPH = {
+  house: '<path d="M18 40 L30 28 L42 40 M22 38 V52 H38 V38" />', sun: '<circle cx="30" cy="40" r="6"/><path d="M30 28v4M30 48v4M18 40h4M38 40h4M21 31l3 3M36 46l3 3M39 31l-3 3M24 46l-3 3"/>',
+  heart: '<path d="M30 52 C14 40 20 28 30 36 C40 28 46 40 30 52Z"/>', wave: '<path d="M14 42c5-8 10-8 15 0s10 8 15 0M14 50c5-8 10-8 15 0s10 8 15 0"/>',
+  flower: '<circle cx="30" cy="38" r="4"/><path d="M30 28v6M30 42v6M22 38h4M34 38h4M24 32l3 3M33 41l3 3M36 32l-3 3M27 41l-3 3"/><path d="M30 48v8"/>',
+  paw: '<circle cx="30" cy="46" r="6"/><circle cx="21" cy="38" r="2.5"/><circle cx="27" cy="33" r="2.5"/><circle cx="33" cy="33" r="2.5"/><circle cx="39" cy="38" r="2.5"/>',
+  moon: '<path d="M36 30a12 12 0 1 0 6 20 10 10 0 0 1-6-20Z"/>', cupcake: '<path d="M20 44h20l-3 10H23ZM20 44c0-10 20-10 20 0"/>' };
+
+function spineSVG(w) {                               // colour rises from the bottom as pages are finished
+  const f = finishedCount(w) / catalog.pagesPerBook, H = 200, h = Math.round(H * f);
+  return `<svg viewBox="0 0 60 200"><rect x="2" y="2" width="56" height="196" rx="4" fill="#4a4350" stroke="#2a2430"/>
+   <clipPath id="c-${w.id}"><rect x="2" y="2" width="56" height="196" rx="4"/></clipPath>
+   <rect x="0" y="${H - h}" width="60" height="${h}" fill="${w.spine}" clip-path="url(#c-${w.id})" class="fill"/>
+   <g stroke="#e9c46a" stroke-width="2" fill="none"><path d="M2 20H58M2 26H58M2 174H58M2 180H58"/><g stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="${f > 0.3 ? '#f4e3b0' : '#e9c46a'}">${GLYPH[w.icon] || ''}</g></g></svg>`;
+}
+
+function showShelf() {
+  const rows = $('rows'); rows.replaceChildren(); $('toast').textContent = '';
+  for (let r = 0; r < 2; r++) {
+    const row = document.createElement('div'); row.className = 'row';
+    for (const w of catalog.worlds.slice(r * 4, r * 4 + 4)) {
+      const has = w.pages.some(p => p.id), b = document.createElement('button');
+      b.className = 'spine' + (has ? '' : ' soon'); b.dataset.world = w.id;
+      b.innerHTML = spineSVG(w) + `<div class="lbl">${w.name}</div>`;
+      b.onclick = () => has ? showBook(w) : ($('toast').textContent = `${w.name} is coming soon.`);
+      row.appendChild(b);
+    }
+    rows.appendChild(row);
+  }
+  show('shelf');
+}
+
+function showBook(w) {
+  curWorld = w; $('booktitle').textContent = w.name; const t = $('tiles'); t.replaceChildren();
+  w.pages.forEach((p, i) => {
+    const b = document.createElement('button'), fin = p.id && isFinished(p.id), open = unlocked(w, i);
+    b.className = 'tile ' + (fin ? 'done' : !p.id ? 'soon' : open ? '' : 'locked'); b.dataset.page = p.id || '';
+    b.innerHTML = `<span style="font-size:20px">${fin ? '✓' : !p.id ? '…' : open ? '▶' : '🔒'}</span><span><b>${i + 1}. ${p.title}</b><small>${p.id ? p.tier : 'coming soon'}</small></span>`;
+    if (p.id && open) b.onclick = () => openPage(p.id);
+    t.appendChild(b);
+  });
+  show('book');
+}
+$('bookback').onclick = showShelf;
+$('back').onclick = () => curWorld ? showBook(curWorld) : showShelf();
+
+async function openPage(id) {
+  show('game');
   page = await (await fetch(`../pages/${id}.json`)).json();
   store.set('ps.launched', true);
   const saved = store.get(`ps.progress.guided.${page.id}`, { filled: [], selected: null });
   filled = new Set(saved.filled);
   selected = saved.selected || page.palette[0].n;   // first color pre-selected
-  $('title').textContent = page.title;
+  zoom = 0; $('done').classList.remove('show');
+  $('ptitle').textContent = page.title; $('back').style.display = anyFinished() ? '' : 'none';
   build();
-  if (first) info('first launch');
   requestAnimationFrame(() => { layout(); glideIfNeeded(true); });
 }
 
@@ -174,7 +266,7 @@ function tap(r, e) {
   for (const d of page.regions.filter(q => q.auto === real.id)) paint(d);   // details fill only with their parent
   if (!left(selected).length) { const nxt = page.palette.find(c => left(c.n).length); if (nxt) selected = nxt.n; }
   save(); drawPalette(); applyView(true); glideIfNeeded(false);
-  if (!remaining()) $('done').classList.add('show');
+  if (!remaining()) { store.set(`ps.finished.guided.${page.id}`, true); $('done').classList.add('show'); }
 }
 
 function save() { store.set(`ps.progress.guided.${page.id}`, { filled: [...filled], selected }); }
@@ -208,10 +300,10 @@ $('zin').onclick = () => zoomBy(1.5); $('zout').onclick = () => zoomBy(1 / 1.5);
 $('glide').onclick = () => { glideOn = !glideOn; store.set('ps.glide', glideOn); $('glide').classList.toggle('on', glideOn); if (glideOn) glideIfNeeded(true); };
 $('glide').classList.toggle('on', glideOn);
 $('reset').onclick = () => { filled = new Set(); selected = page.palette[0].n; save(); build(); zoom = 1; layout(); glideIfNeeded(true); };
-$('again').onclick = () => $('done').classList.remove('show');
+$('again').onclick = () => { $('done').classList.remove('show'); showShelf(); };
 addEventListener('resize', () => { if (page) { layout(); } });
 window.__ps = { state: () => ({ id: page.id, zoom, tx, ty, fit, selected, filled: filled.size, total: numbered().length, glideOn, pageZoom: pageZoom() }) };
-start();
+boot();
 </script>
 </body>
 </html>
