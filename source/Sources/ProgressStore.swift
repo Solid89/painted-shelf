@@ -61,9 +61,26 @@ enum ProgressStore {
         set { defaults.set(newValue, forKey: "ps.dailyDone") }
     }
 
+    /// Days finished later from the calendar (free catch-up). They fill the calendar and the total, never the streak.
+    static var dailyArchive: [String] {
+        get { defaults.stringArray(forKey: "ps.dailyArchive") ?? [] }
+        set { defaults.set(newValue, forKey: "ps.dailyArchive") }
+    }
+
+    /// The first day the game was opened (YYYY-MM-DD). The calendar starts here. The earliest across devices wins.
+    static var firstDay: String {
+        get { defaults.string(forKey: "ps.firstDay") ?? { let d = Daily.key(); defaults.set(d, forKey: "ps.firstDay"); return d }() }
+        set { defaults.set(newValue, forKey: "ps.firstDay") }
+    }
+
     static func markDailyDone(_ day: String) {
-        guard !dailyDone.contains(day) else { return }
-        dailyDone = Daily.merge(dailyDone, [day])
+        if day == Daily.key() {
+            guard !dailyDone.contains(day) else { return }
+            dailyDone = Daily.merge(dailyDone, [day])
+        } else {
+            guard !dailyArchive.contains(day) else { return }
+            dailyArchive = Daily.merge(dailyArchive, [day])
+        }
         CloudSync.shared.finishedOrSignedChanged()
         Task { @MainActor in GameCenterReporter.shared.update() }
     }

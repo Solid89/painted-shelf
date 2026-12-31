@@ -47,7 +47,12 @@ enum Notifier {
 
         let content = UNMutableNotificationContent()
         content.title = "Painted Shelf"
-        content.body = lines[day % lines.count]
+        // Kelly, Dec 31: the reminder may mention the streak, gently (no pressure wording). Still one reminder after a day away.
+        // Only when today's daily is done: then the streak is still alive at tomorrow 6 pm, so the line is true when it arrives.
+        let st = Daily.stats(ProgressStore.dailyDone, today: Daily.key(), archive: ProgressStore.dailyArchive)
+        content.body = (st.doneToday && st.current > 0)
+            ? "Today's picture is ready whenever you are. Your \(st.current)-day streak is happy to wait."
+            : lines[day % lines.count]
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         center.add(UNNotificationRequest(identifier: requestID, content: content, trigger: trigger))
     }

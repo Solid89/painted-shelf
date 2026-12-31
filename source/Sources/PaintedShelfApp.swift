@@ -28,7 +28,7 @@ struct PaintedShelfApp: App {
 /// Title -> (first launch: straight into Window Cat) or the shelf -> a book -> a page.
 /// The shelf reveals itself after the first wake-up as the reward (Kelly, Dec 30).
 struct RootView: View {
-    enum Screen { case title, shelf, settings, book(Catalog.World), page(String, PlayMode) }
+    enum Screen { case title, shelf, settings, calendar, book(Catalog.World), page(String, PlayMode) }
 
     @State private var screen: Screen = .title
     @State private var catalog: Result<Catalog, Error> = Result(catching: { try Catalog.load() })
@@ -64,10 +64,15 @@ struct RootView: View {
                 }
         case .shelf:
             ShelfView(catalog: cat, onOpen: { w in world = w; screen = .book(w) }, onSettings: { screen = .settings },
-                      onDaily: { id, day in dailyKey = day; screen = .page(id, .guided) })
+                      onDaily: { id, day in dailyKey = day; screen = .page(id, .guided) },
+                      onCalendar: { screen = .calendar })
                 .id(refresh)
         case .settings:
             SettingsView(onBack: { screen = .shelf })
+        case .calendar:
+            DailyCalendarView(catalog: cat, onBack: { screen = .shelf },
+                              onPlay: { id, day in dailyKey = day; screen = .page(id, .guided) })
+                .id(refresh)
         case .book(let w):
             BookView(world: w, cozyOpen: cat.anyFinished, onBack: { screen = .shelf }, onOpen: { dailyKey = nil; screen = .page($0, $1) })
                 .id(refresh)

@@ -16,7 +16,7 @@ Status: logic tested here and the web check version tested in a browser; the Swi
 - **Streak** = consecutive finished days ending today, or ending yesterday if today isn't done yet (it lives until
   midnight). Missing a whole day ends it. The best streak is kept for achievements. Dates after today are ignored, so
   setting the clock forward can't build a streak.
-- **Old days can't be made up.** Only today's picture can be played.
+- **Old days** can be played from the archive calendar (below).
 - **A page left half-colored on a past day** simply stays on that day; it is never offered again.
 
 ## iCloud
@@ -29,12 +29,24 @@ Daily Starter (7-day streak, best streak), Thirty Days Running (30), A Hundred D
 IDs and values are in `docs/GAME-CENTER.md`; the reporter takes them from `ProgressStore.dailyDone`.
 
 ## Where it lives
-- `tools/daily_model.js` + `tools/daily_model.test.js` (12 checks: same page everywhere, rotation, streak alive until
+- `tools/daily_model.js` + `tools/daily_model.test.js` (20 checks: same page everywhere, rotation, streak alive until
   midnight, missed day, month/year ends, future dates, merge, achievements). Run `node tools/daily_model.test.js`.
 - `source/Sources/Daily.swift` (port), `ShelfView.dailyButton`, `PageViewModel(dailyKey:)`.
 - `viewer/slice.html`: the daily button on the shelf. Test hook `?today=YYYY-MM-DD` fakes the date.
 
+## Kelly's rulings, Dec 31 (built)
+- **Streak freeze:** one forgiven day, earnable, no currency. **My reading of "earnable" (please confirm):** finishing a 7-day
+  streak earns one freeze; at most one is held; it quietly covers one missed day and the streak keeps its length; a second
+  missed day in a row ends the streak. It is worked out from the day lists, so devices agree without extra state. The shelf
+  shows "1 freeze saved" while one is held.
+- **Archive calendar:** every day from the first day the game was opened up to today, any time, free. A month grid (Settings-style
+  rows 44 pt). A done day shows a tick. **My reading (please confirm):** a catch-up fills the calendar and counts toward A Hundred
+  Dailies but never changes the streak, so catching up can't repair a streak for free and the freeze stays meaningful.
+  iCloud syncs the catch-up list and the first day (earliest wins).
+- **Reminder:** may mention the streak gently. Only when today's daily is done (so the streak is still alive when it arrives
+  tomorrow at 6 pm): "Today's picture is ready whenever you are. Your N-day streak is happy to wait." Otherwise the normal line.
+  Still one reminder, after a day away.
+
 ## Not built / open
-- No streak reminder notification. The reminder stays "at most one, after a day away".
-- No streak freeze or repair (CONCEPT has no currency). Kelly decides whether a missed day should be forgiven.
-- No calendar of past days. Wanted?
+- The concept also lists a weekly album, a payout for finishing and a day-7 streak bonus. Not built: they need cosmetics/ornaments that don't exist yet. (The freeze is the only day-7 reward for now.)
+- Themes rotate the 8 worlds and Sundays are detailed (CONCEPT). Not built: today's pick just rotates through all pages; it needs more pages and tier tags.

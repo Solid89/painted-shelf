@@ -67,11 +67,11 @@ final class GameCenterReporter {
         return true
     }
 
-    static func compute(worlds: [[String?]], finished: [String], signed: [String: Double], daily: [String] = [], today: String = Daily.key()) -> Values {
+    static func compute(worlds: [[String?]], finished: [String], signed: [String: Double], daily: [String] = [], archive: [String] = [], today: String = Daily.key()) -> Values {
         let guided = Set(finished.filter { $0.hasPrefix("guided:") }.map { String($0.dropFirst(7)) })
         let booksDone = worlds.filter { $0.count == 10 && $0.allSatisfy { id in id.map { guided.contains($0) } ?? false } }.count
         func pct(_ n: Int, _ goal: Int) -> Int { min(100, n * 100 / goal) }
-        var ach = Daily.achievements(daily, today: today)
+        var ach = Daily.achievements(daily, today: today, archive: archive)
         for (k, v) in [
             GameCenterIDs.firstWake: pct(guided.count, 1),
             GameCenterIDs.bookFinished: pct(booksDone, 1),
@@ -88,7 +88,7 @@ final class GameCenterReporter {
         guard authenticated, let catalog = try? Catalog.load() else { return }
         let values = Self.compute(worlds: catalog.worlds.map { $0.pages.map { $0.id } },
                                   finished: ProgressStore.finishedSet, signed: ProgressStore.signedDates,
-                                  daily: ProgressStore.dailyDone)
+                                  daily: ProgressStore.dailyDone, archive: ProgressStore.dailyArchive)
         var toReport: [GKAchievement] = []
         for (id, p) in values.achievements.sorted(by: { $0.key < $1.key }) {
             let before = defaults.integer(forKey: "ps.gc.ach.\(id)")

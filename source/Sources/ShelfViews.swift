@@ -72,6 +72,7 @@ struct ShelfView: View {
     var onOpen: (Catalog.World) -> Void
     var onSettings: () -> Void = {}
     var onDaily: (String, String) -> Void = { _, _ in }     // (page id, day)
+    var onCalendar: () -> Void = {}
     @State private var toast = ""
 
     var body: some View {
@@ -123,14 +124,27 @@ extension ShelfView {
         let day = Daily.key()
         let ids = catalog.worlds.flatMap { $0.pages.compactMap { $0.id } }
         if let id = Daily.pick(ids, day) {
-            let st = Daily.stats(ProgressStore.dailyDone, today: day)
+            let st = Daily.stats(ProgressStore.dailyDone, today: day, archive: ProgressStore.dailyArchive)
             let title = catalog.worlds.flatMap { $0.pages }.first { $0.id == id }?.title ?? ""
             Button { onDaily(id, day) } label: {
                 HStack(spacing: 10) {
                     Text(st.doneToday ? "\u{2713}" : "\u{2600}").font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(st.doneToday ? "Today's picture \u{00B7} done" : "Today's picture").bold()
-                        Text("\(title) \u{00B7} " + (st.current > 0 ? "\(st.current)-day streak" : "start a streak")).font(.footnote).opacity(0.75)
+                        Text("\(title) \u{00B7} " + (st.current > 0 ? "\(st.current)-day streak" : "start a streak") + (st.freeze > 0 ? " \u{00B7} 1 freeze saved" : "")).font(.footnote).opacity(0.75)
+                    }
+                    Spacer()
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 12).frame(minHeight: 64)
+                .background(Color(red: 0.23, green: 0.18, blue: 0.16)).cornerRadius(10)
+            }
+            Button { onCalendar() } label: {
+                HStack(spacing: 10) {
+                    Text("\u{25A6}").font(.title3)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Daily archive").bold()
+                        Text("Catch up on any day you missed. Free, no rush.").font(.footnote).opacity(0.75)
                     }
                     Spacer()
                 }

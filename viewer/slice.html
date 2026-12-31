@@ -75,7 +75,13 @@
   #done { position: absolute; inset: 0; display: none; place-items: end center; padding-bottom: 6%; text-align: center; pointer-events: none; }
   #done.show { display: grid; }
   #done > div { background: #1d1a22e6; border: 1px solid #5b5566; border-radius: 12px; padding: 10px 18px; pointer-events: auto; opacity: 0; animation: fade .9s 1.6s forwards; }
-  #dailybtn { margin: 8px 14px; } #dailybtn.off { display: none; }
+  #dailybtn, #calbtn { margin: 8px 14px 0; } #dailybtn.off, #calbtn.off { display: none; }
+  #calnav { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px; } #calnav button { min-width: 44px; min-height: 44px; }
+  #calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 6px 14px; }
+  #calgrid .dow { text-align: center; font-size: 12px; opacity: .6; }
+  #calgrid button, #calgrid .blank { min-height: 44px; border-radius: 8px; padding: 0; }
+  #calgrid button.done { background: #2f5d3a; } #calgrid button.today { outline: 2px solid #7a6cff; } #calgrid button:disabled { opacity: .3; }
+  #calnote { padding: 8px 14px; font-size: 13px; opacity: .75; }
   #done h2 { margin: 0 0 6px; font-size: 17px; }
   /* wake-up: every effect lives in the game; the page file only names which regions move (wake.layers) */
   .wk { transform-box: fill-box; transform-origin: center; }
@@ -95,7 +101,8 @@
 </head>
 <body>
 <div id="title" class="screen"><h1>Painted Shelf</h1><p>Painting &amp; Coloring Worlds</p><small>Tap to begin</small></div>
-<div id="shelf" class="screen"><div class="bar"><h2>Pigment Hollow</h2><button id="gear" aria-label="Settings">⚙</button></div><button id="dailybtn" class="tile"></button><div id="rows"></div><div id="toast"></div></div>
+<div id="shelf" class="screen"><div class="bar"><h2>Pigment Hollow</h2><button id="gear" aria-label="Settings">⚙</button></div><button id="dailybtn" class="tile"></button><button id="calbtn" class="tile off"><span style="font-size:20px">▦</span><span><b>Daily archive</b><small>Catch up on any day you missed. Free, no rush.</small></span></button><div id="rows"></div><div id="toast"></div></div>
+<div id="calendar" class="screen"><div class="bar"><button id="calback">‹ Shelf</button><h2 id="caltitle"></h2></div><div id="calnav"><button id="calprev" aria-label="Earlier month">‹</button><b id="calmonth"></b><button id="calnext" aria-label="Later month">›</button></div><div id="calgrid"></div><div id="calnote"></div></div>
 <div id="settings" class="screen"><div class="bar"><button id="setback">‹ Shelf</button><h2>Settings</h2></div><div id="setrows"></div></div>
 <div id="book" class="screen"><div class="bar"><button id="bookback">‹ Shelf</button><h2 id="booktitle"></h2></div><div class="tiles" id="tiles"></div></div>
 <div id="game" class="screen">
@@ -140,10 +147,18 @@ const todayKey = () => new URLSearchParams(location.search).get('today') || (d =
 const playableIds = () => catalog.worlds.flatMap(w => w.pages.map(p => p.id).filter(Boolean));
 const dailyPick = k => { const ids = playableIds(); return ids.length ? ids[((dayNumber(k) % ids.length) + ids.length) % ids.length] : null; };
 const dailyDone = () => store.get('ps.daily.done', []);
+const dailyArchive = () => store.get('ps.daily.archive', []);
+// Port of tools/daily_model.js stats() (tested there): streak from days finished on the day, freeze earned at 7, calendar catch-up counts only toward the total.
 function dailyStats(today = todayKey()) {
-  const days = new Set(dailyDone().filter(k => dayNumber(k) <= dayNumber(today)).map(dayNumber)), t = dayNumber(today);
-  let cur = 0, n = days.has(t) ? t : t - 1; while (days.has(n)) { cur++; n--; }
-  return { current: cur, total: days.size, doneToday: days.has(t) };
+  const t = dayNumber(today), live = new Set(dailyDone().map(dayNumber).filter(n => n <= t));
+  const all = new Set([...live, ...dailyArchive().map(dayNumber).filter(n => n <= t)]);
+  let cur = 0, best = 0, freeze = 0; const first = live.size ? Math.min(...live) : 0;
+  if (live.size) for (let d = first; d <= t; d++) {
+    if (live.has(d)) { cur++; best = Math.max(best, cur); if (cur % 7 === 0 && freeze === 0) freeze = 1; }
+    else if (d === t) { /* today is still open */ }
+    else if (cur > 0) { if (freeze === 1) freeze = 0; else cur = 0; }
+  }
+  return { current: cur, best, total: all.size, doneToday: live.has(t), freeze };
 }
 let dailyKey = null;
 const anyFinished = () => catalog.worlds.some(w => w.pages.some(p => p.id && isFinished(p.id)));
@@ -152,6 +167,7 @@ const unlocked = (w, i) => !!w.pages[i].id && (i === 0 || isFinished(w.pages[i -
 
 async function boot() {
   catalog = await (await fetch('../pages/catalog.json')).json();
+  if (!store.get('ps.firstDay', null)) store.set('ps.firstDay', todayKey());
   const q = new URLSearchParams(location.search);
   if (q.get('page')) { curWorld = catalog.worlds.find(w => w.pages.some(p => p.id === q.get('page'))); went = true; return openPage(q.get('page')); }
   show('title');
@@ -183,7 +199,8 @@ function showShelf() {
   const db = $('dailybtn'), dk = todayKey(), did = dailyPick(dk), ds = dailyStats(dk), dpage = catalog.worlds.flatMap(w => w.pages).find(p => p.id === did);
   db.classList.toggle('off', !did);
   if (did) {
-    db.innerHTML = `<span style="font-size:20px">${ds.doneToday ? '✓' : '☀'}</span><span><b>Today's picture${ds.doneToday ? ' · done' : ''}</b><small>${dpage ? dpage.title : ''} · ${ds.current ? ds.current + '-day streak' : 'start a streak'}</small></span>`;
+    db.innerHTML = `<span style="font-size:20px">${ds.doneToday ? '✓' : '☀'}</span><span><b>Today's picture${ds.doneToday ? ' · done' : ''}</b><small>${dpage ? dpage.title : ''} · ${ds.current ? ds.current + '-day streak' : 'start a streak'}${ds.freeze ? ' · 1 freeze saved' : ''}</small></span>`;
+    $('calbtn').classList.remove('off'); $('calbtn').onclick = () => showCalendar(0);
     db.onclick = () => openPage(did, 'guided', dk);
   }
   for (let r = 0; r < 2; r++) {
@@ -212,6 +229,29 @@ function showBook(w) {
   show('book');
 }
 $('bookback').onclick = showShelf;
+// Daily archive calendar: every day from the first day the game was opened to today, free, no rush.
+let calOffset = 0;
+function showCalendar(off) {
+  calOffset = off; const t = todayKey(), ty = +t.slice(0, 4), tm = +t.slice(5, 7) - 1, d0 = new Date(Date.UTC(ty, tm + off, 1));
+  const y = d0.getUTCFullYear(), m = d0.getUTCMonth(), first = store.get('ps.firstDay', t), have = new Set([...dailyDone(), ...dailyArchive()]);
+  $('caltitle').textContent = 'Daily archive'; $('calmonth').textContent = d0.toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const g = $('calgrid'); g.replaceChildren();
+  for (const n of ['S', 'M', 'T', 'W', 'T', 'F', 'S']) { const e = document.createElement('div'); e.className = 'dow'; e.textContent = n; g.appendChild(e); }
+  for (let i = 0; i < d0.getUTCDay(); i++) { const e = document.createElement('div'); e.className = 'blank'; g.appendChild(e); }
+  for (let day = 1, n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); day <= n; day++) {
+    const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`, b = document.createElement('button');
+    b.textContent = have.has(key) ? '✓' : day; b.dataset.day = key;
+    b.className = (have.has(key) ? 'done ' : '') + (key === t ? 'today' : '');
+    b.disabled = dayNumber(key) > dayNumber(t) || dayNumber(key) < dayNumber(first);
+    b.onclick = () => openPage(dailyPick(key), 'guided', key);
+    g.appendChild(b);
+  }
+  $('calprev').disabled = new Date(Date.UTC(y, m, 1)) <= new Date(Date.UTC(+first.slice(0, 4), +first.slice(5, 7) - 1, 1));
+  $('calnext').disabled = off >= 0;
+  $('calnote').textContent = 'Any day since you started can be played, free. Catch-ups fill your calendar but never change your streak.';
+  show('calendar');
+}
+$('calback').onclick = showShelf; $('calprev').onclick = () => showCalendar(calOffset - 1); $('calnext').onclick = () => showCalendar(calOffset + 1);
 // Settings. Everything saves at once and is read from the same keys the game uses.
 const SETTINGS = [
   { key: 'ps.glide', def: true, name: 'Glide', note: 'The page zooms to the next spot to color. Guided only.', apply: v => { glideOn = v; $('glide').classList.toggle('on', v); } },
@@ -385,8 +425,13 @@ function tap(r, e) {
   if (!remaining()) {
     hideHint();
     if (dailyKey) {                                    // a daily never unlocks pages, fills a spine or counts for the leaderboard
-      if (!dailyDone().includes(dailyKey)) store.set('ps.daily.done', [...dailyDone(), dailyKey].sort());
-      const st = dailyStats(dailyKey); $('donenote').textContent = `Daily done · ${st.current}-day streak`;
+      if (dailyKey === todayKey()) {
+        if (!dailyDone().includes(dailyKey)) store.set('ps.daily.done', [...dailyDone(), dailyKey].sort());
+        const st = dailyStats(dailyKey); $('donenote').textContent = `Daily done · ${st.current}-day streak${st.freeze ? ' · 1 freeze saved' : ''}`;
+      } else {                                         // free catch-up from the calendar: counts in the calendar and the total, never the streak
+        if (!dailyArchive().includes(dailyKey)) store.set('ps.daily.archive', [...dailyArchive(), dailyKey].sort());
+        $('donenote').textContent = 'Caught up. Added to your calendar.';
+      }
     } else { store.set(`ps.finished.guided.${page.id}`, true); $('donenote').textContent = ''; }
     $('done').classList.add('show'); wakeUp();
   }

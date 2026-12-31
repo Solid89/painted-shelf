@@ -70,6 +70,12 @@ final class CloudSync {
         let daily = Daily.merge(ProgressStore.dailyDone, decode([String].self, "ps.daily") ?? [])
         ProgressStore.dailyDone = daily
         encode(daily, "ps.daily")
+        let archive = Daily.merge(ProgressStore.dailyArchive, decode([String].self, "ps.dailyArchive") ?? [])
+        ProgressStore.dailyArchive = archive
+        encode(archive, "ps.dailyArchive")
+        let first = min(ProgressStore.firstDay, decode(String.self, "ps.firstDay") ?? ProgressStore.firstDay)   // YYYY-MM-DD sorts as dates
+        ProgressStore.firstDay = first
+        encode(first, "ps.firstDay")
         ProgressStore.finishedSet = finished
         ProgressStore.signedDates = signed
         encode(finished, "ps.finished")

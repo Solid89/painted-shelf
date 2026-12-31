@@ -7,8 +7,9 @@ enum Daily {
     struct Stats: Equatable {
         var current: Int
         var best: Int
-        var total: Int
+        var total: Int          // days finished, including calendar catch-ups
         var doneToday: Bool
+        var freeze: Int         // 0 or 1 streak freeze held
     }
 
     private static let utc: Calendar = {
@@ -24,8 +25,8 @@ enum Daily {
     }
 
     /// Today in the player's own calendar.
-    static func key(_ date: Date = Date()) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+    static func key(_ date: Date = Date(), calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 1970, c.month ?? 1, c.day ?? 1)
     }
 
@@ -36,29 +37,49 @@ enum Daily {
         return ids[n < 0 ? n + ids.count : n]
     }
 
-    /// Dates after today are ignored (a clock set forward can't build a streak).
-    static func stats(_ done: [String], today: String) -> Stats {
+    /// done: days finished ON THE DAY (these build the streak). archive: days finished later from the calendar
+    /// (free catch-up: they count toward the total and the calendar, never the streak). Dates after today are ignored.
+    /// Streak freeze (Kelly, Dec 31: one forgiven day, earnable, no currency): finishing a 7-day streak earns one freeze
+    /// (held at most 1). A freeze quietly covers ONE missed day; a second missed day in a row ends the streak.
+    /// Worked out from the two day lists, so two devices that merge their lists agree without extra state.
+    static func stats(_ done: [String], today: String, archive: [String] = []) -> Stats {
         let t = dayNumber(today)
-        let days = Set(done.map(dayNumber).filter { $0 <= t })
-        var cur = 0
-        var n = days.contains(t) ? t : t - 1        // today not done yet: the streak lives until midnight
-        while days.contains(n) { cur += 1; n -= 1 }
-        var best = 0, run = 0
-        var prev: Int?
-        for d in days.sorted() {
-            run = (prev != nil && d == prev! + 1) ? run + 1 : 1
-            best = max(best, run)
-            prev = d
+        let live = Set(done.map(dayNumber).filter { $0 <= t })
+        let all = live.union(archive.map(dayNumber).filter { $0 <= t })
+        var cur = 0, best = 0, freeze = 0
+        if let first = live.min() {
+            for d in first...t {
+                if live.contains(d) {
+                    cur += 1
+                    best = max(best, cur)
+                    if cur % 7 == 0 && freeze == 0 { freeze = 1 }
+                } else if d == t {
+                    // today is still open: nothing is lost until midnight
+                } else if cur > 0 {
+                    if freeze == 1 { freeze = 0 } else { cur = 0 }     // a missed day: covered once, else the streak ends
+                }
+            }
         }
-        return Stats(current: cur, best: best, total: days.count, doneToday: days.contains(t))
+        return Stats(current: cur, best: best, total: all.count, doneToday: live.contains(t), freeze: freeze)
+    }
+
+    /// Calendar: every day from the first day the game was opened up to today can be played, free, any time.
+    static func archiveDays(firstDay: String, today: String) -> [String] {
+        let a = dayNumber(firstDay), b = dayNumber(today)
+        guard a <= b else { return [] }
+        return (a...b).map(key(dayNumber:))
+    }
+
+    static func key(dayNumber n: Int) -> String {
+        key(Date(timeIntervalSince1970: Double(n) * 86400 + 43200), calendar: utc)
     }
 
     /// Finished days only ever grow.
     static func merge(_ a: [String], _ b: [String]) -> [String] { Array(Set(a).union(b)).sorted() }
 
     /// Game Center (docs/GAME-CENTER.md #15-17), as percent complete.
-    static func achievements(_ done: [String], today: String) -> [String: Int] {
-        let s = stats(done, today: today)
+    static func achievements(_ done: [String], today: String, archive: [String] = []) -> [String: Int] {
+        let s = stats(done, today: today, archive: archive)
         func pct(_ n: Int, _ g: Int) -> Int { min(100, n * 100 / g) }
         return [GameCenterIDs.dailyStarter: pct(s.best, 7), GameCenterIDs.thirtyDays: pct(s.best, 30),
                 GameCenterIDs.hundredDailies: pct(s.total, 100)]

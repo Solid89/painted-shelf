@@ -4,9 +4,18 @@ const days = (start, count, skip = []) => Array.from({ length: count }, (_, i) =
 t('the same date gives the same page on every device', () => { const ids = ['a', 'b', 'c']; assert.strictEqual(d.pick(ids, '2026-12-31'), d.pick([...ids], '2026-12-31')); });
 t('consecutive days rotate through every page', () => { const ids = ['a', 'b', 'c', 'd']; const seen = new Set(days('2027-01-01', 4).map(k => d.pick(ids, k))); assert.strictEqual(seen.size, 4); });
 t('no pages: no daily', () => assert.strictEqual(d.pick([], '2026-12-31'), null));
-t('streak counts back from today', () => assert.deepStrictEqual(d.stats(days('2026-12-27', 5), '2026-12-31'), { current: 5, best: 5, total: 5, doneToday: true }));
+t('streak counts back from today', () => { const s = d.stats(days('2026-12-27', 5), '2026-12-31'); assert.deepStrictEqual([s.current, s.best, s.total, s.doneToday], [5, 5, 5, true]); });
 t('today not done yet: streak stays alive from yesterday', () => { const s = d.stats(days('2026-12-27', 4), '2026-12-31'); assert.strictEqual(s.current, 4); assert.strictEqual(s.doneToday, false); });
 t('a missed day ends the current streak, not the best', () => { const s = d.stats(days('2026-12-20', 11, [5]), '2026-12-30'); assert.strictEqual(s.current, 5); assert.strictEqual(s.best, 5); assert.strictEqual(s.total, 10); });
+t('seven days in a row earns one freeze', () => { const s = d.stats(days('2026-12-25', 7), '2026-12-31'); assert.strictEqual(s.freeze, 1); assert.strictEqual(s.earned, 1); });
+t('six days earn nothing', () => assert.strictEqual(d.stats(days('2026-12-26', 6), '2026-12-31').freeze, 0));
+t('a freeze covers one missed day: the streak keeps its length and carries on', () => { const s = d.stats(days('2026-12-20', 12, [8]), '2026-12-31'); assert.strictEqual(s.current, 11); assert.strictEqual(s.used, 1); assert.strictEqual(s.freeze, 0); });
+t('two missed days in a row: the freeze covers one, the second ends the streak', () => { const s = d.stats(days('2026-12-20', 13, [8, 9]), '2026-12-31'); assert.strictEqual(s.current, 2); });
+t('only one freeze is held at a time', () => { const s = d.stats(days('2026-12-10', 14), '2026-12-23'); assert.strictEqual(s.freeze, 1); assert.strictEqual(s.earned, 1); });
+t('the missed day just gone is covered while today is still open', () => { const s = d.stats(days('2026-12-24', 7), '2027-01-01'); assert.strictEqual(s.current, 7); assert.strictEqual(s.freeze, 0); });
+t('calendar catch-up counts toward the total, never the streak', () => { const s = d.stats(['2026-12-30', '2026-12-31'], '2026-12-31', ['2026-12-10', '2026-12-11']); assert.strictEqual(s.total, 4); assert.strictEqual(s.current, 2); assert.strictEqual(s.best, 2); });
+t('calendar lists every day from the first day to today', () => assert.deepStrictEqual(d.archiveDays('2026-12-29', '2027-01-01'), ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']));
+
 t('two days missed: current is 0', () => assert.strictEqual(d.stats(days('2026-12-20', 3), '2026-12-31').current, 0));
 t('a future date (clock set forward) counts for nothing', () => assert.strictEqual(d.stats(['2027-03-01', '2027-03-02'], '2026-12-31').total, 0));
 t('streaks cross month and year ends', () => assert.strictEqual(d.stats(days('2026-12-29', 5), '2027-01-02').current, 5));

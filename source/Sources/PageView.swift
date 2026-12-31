@@ -199,7 +199,9 @@ struct PageView: View {
             VStack(spacing: 8) {
                 Text("Page complete").font(.headline)
                 if let day = vm.dailyKey {
-                    Text("Daily done \u{00B7} \(Daily.stats(ProgressStore.dailyDone, today: day).current)-day streak").font(.subheadline)
+                    Text(day == Daily.key()
+                         ? "Daily done \u{00B7} \(Daily.stats(ProgressStore.dailyDone, today: day, archive: ProgressStore.dailyArchive).current)-day streak"
+                         : "Caught up. Added to your calendar.").font(.subheadline)
                 }
                 Button { onFinish() } label: {
                     Text("Back to the shelf").padding(.horizontal, 16).frame(minHeight: 44)
