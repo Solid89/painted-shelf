@@ -331,6 +331,7 @@ final class PageViewModel: ObservableObject {
         } else {
             pulseID = region.id                     // nothing fills; the number pulses once
             AudioManager.shared.play(.wrong)
+            Haptics.shared.wrong()
             tutorialOnWrong()
             Task { [self] in
                 try? await Task.sleep(nanoseconds: 450_000_000)
@@ -351,6 +352,7 @@ final class PageViewModel: ObservableObject {
 
     private func paintCozy(_ region: Region) {
         AudioManager.shared.play(.paint)
+        Haptics.shared.fill()
         colors[region.id] = selectedHex
         filled.insert(region.id)
         if region.auto == nil {
@@ -362,6 +364,7 @@ final class PageViewModel: ObservableObject {
             signedDate = ProgressStore.markSigned(pageID: page.id)
             showSigned = true
             AudioManager.shared.play(.signed)
+            Haptics.shared.finished()
         }
     }
 
@@ -379,12 +382,13 @@ final class PageViewModel: ObservableObject {
             selected = next.n
         }
         save()
-        if remainingCount > 0 { AudioManager.shared.play(.fill); tutorialOnFill() }
+        if remainingCount > 0 { AudioManager.shared.play(.fill); Haptics.shared.fill(); tutorialOnFill() }
         updateMusic()
         if remainingCount == 0 {
             dismissHint()
             AudioManager.shared.play(dailyKey != nil && dailyKey == Daily.key() ? .daily : .complete)
             complete = true
+            Haptics.shared.finished()
             if let day = dailyKey { ProgressStore.markDailyDone(day) } else { ProgressStore.markFinished(pageID: page.id) }
             startWake()
         } else {

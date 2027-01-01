@@ -174,6 +174,12 @@ enum ProgressStore {
         set { setSetting("glide", newValue) }
     }
 
+    /// Soft haptics on fills. Per device (it depends on the hardware), on by default.
+    static var hapticsOn: Bool {
+        get { (defaults.object(forKey: "ps.haptics") as? Bool) ?? true }
+        set { defaults.set(newValue, forKey: "ps.haptics") }
+    }
+
     // Per device, never synced: iOS notification permission belongs to the device.
     /// Opt-in. Off until the player turns it on and iOS says yes.
     static var remindersOn: Bool {

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var reduceMotion = ProgressStore.reduceMotion
     @State private var music = ProgressStore.musicOn
     @State private var sound = ProgressStore.soundOn
+    @State private var haptics = ProgressStore.hapticsOn
     @State private var reminders = ProgressStore.remindersOn
     @State private var remindersDenied = false
     @State private var replayed = false
@@ -34,6 +35,8 @@ struct SettingsView: View {
                     .onChange(of: music) { ProgressStore.musicOn = $0; AudioManager.shared.refresh() }
                 row("Sound effects", "Soft sounds for coloring and finishing. The silent switch is respected.", $sound)
                     .onChange(of: sound) { ProgressStore.soundOn = $0 }
+                row("Haptics", "A soft tap when you color a space. Only on devices that have it.", $haptics)
+                    .onChange(of: haptics) { ProgressStore.hapticsOn = $0 }
                 row("Reminders", remindersDenied
                         ? "Notifications are off for this app in iOS Settings."
                         : "One gentle reminder after a day away, at most.",
